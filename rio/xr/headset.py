@@ -1300,6 +1300,12 @@ class _Hands:
         self.action_set = self._create_set()
         self.trigger = self._create_action("trigger", "Trigger", 2)
         self.squeeze = self._create_action("squeeze", "Grip", 2)
+        # Right A / B / thumbstick click for teleop recording (A start, B save, stick clutch); read as float.
+        self.extra = {
+            "a": (self._create_action("a_click", "A", 2), "/user/hand/right/input/a/click"),
+            "b": (self._create_action("b_click", "B", 2), "/user/hand/right/input/b/click"),
+            "thumbstick": (self._create_action("thumbstick_click", "Thumbstick", 2), "/user/hand/right/input/thumbstick/click"),
+        }
         self.aim = self._create_action("aim", "Aim", 4)
         self._suggest()
         self._attach()
@@ -1397,9 +1403,10 @@ class _Hands:
             (self.aim, "/user/hand/right/input/aim/pose"),
         )
         poses_only = tuple(pair for pair in pairs if pair[0] == self.aim)
+        with_extra = pairs + tuple(self.extra.values())
         for profile in ("/interaction_profiles/oculus/touch_controller", "/interaction_profiles/meta/touch_plus_controller"):
-            # A runtime rejects the whole list for one bad path; then keep at least the aim poses.
-            for chosen in (pairs, poses_only):
+            # A runtime rejects the whole list for one bad path; then fall back step by step.
+            for chosen in (with_extra, pairs, poses_only):
                 bindings = (Binding * len(chosen))(*((action, self._path(path)) for action, path in chosen))
                 info = Suggest(type=51, profile=self._path(profile), count=len(bindings), bindings=ctypes.addressof(bindings))
                 result = self.xrSuggestInteractionProfileBindings(self.instance, byref(info))
@@ -1574,6 +1581,11 @@ class _Hands:
                     found = ("undo", np.zeros(3))
                 elif hand in self._pose:
                     found = ("save", self._pose[hand][0])
+        for name, (action, _) in self.extra.items():
+            state = FloatState(type=24)
+            query = Get(type=58, action=action, subactionPath=self.right)
+            result = self.xrGetActionStateFloat(self.session, byref(query), byref(state))
+            self.buttons[name] = result == 0 and bool(state.isActive) and float(state.current) >= self.PRESS
         return found
 
 

@@ -241,6 +241,11 @@ def test_controller_buttons_map_to_gripper_keys_and_go_quiet_when_stale():
     assert keys({"age_s": 0.01, "trigger": False, "squeeze": False}) == set()
     assert keys({"age_s": 1.0, "trigger": True, "squeeze": True}) == set()
     assert keys(None) == set()
+    # A starts, B saves, thumbstick click toggles the clutch (recorder and clutch keys).
+    assert keys({"age_s": 0.01, "a": True}) == {"n"}
+    assert keys({"age_s": 0.01, "b": True}) == {"s"}
+    assert keys({"age_s": 0.01, "thumbstick": True, "trigger": True}) == {"c", "pagedown"}
+    assert keys({"age_s": 1.0, "a": True, "b": True}) == set()
 
 
 def test_the_button_poller_follows_the_server_and_tolerates_a_missing_one(server):

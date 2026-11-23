@@ -5,7 +5,8 @@
 
 The headset view publishes the right controller's trigger and grip on ``GET /buttons``.
 :class:`XrButtons` polls that route and reports the same keyboard-shaped state as the
-spare-mouse ``Clicker``: trigger = close (PageDown), grip = open (PageUp). A stale or
+spare-mouse ``Clicker``: trigger = close (PageDown), grip = open (PageUp). A, B and the
+thumbstick click type the recorder and clutch keys 'n' (start), 's' (save) and 'c'. A stale or
 missing sample reports no key, so a headset that loses focus never holds a button down.
 """
 
@@ -26,6 +27,8 @@ DEFAULT_URL = "http://127.0.0.1:8770"
 HID_CLOSE = 0x4E
 HID_OPEN = 0x4B
 ROLLOVER_SLOTS = 6
+# Right-controller buttons typed as teleop keys: A starts a recording, B saves it, thumbstick toggles the clutch.
+BUTTON_KEYS = (("a", "n"), ("b", "s"), ("thumbstick", "c"))
 
 
 def buttons_to_keyboard_state(sample: dict | None, *, max_age_s: float) -> dict[str, np.ndarray]:
@@ -39,10 +42,13 @@ def buttons_to_keyboard_state(sample: dict | None, *, max_age_s: float) -> dict[
         ``alphanumeric_state`` and ``special_state`` rollover arrays, zero for unused slots.
     """
     special = np.zeros(ROLLOVER_SLOTS, dtype=np.int64)
+    alnum = np.zeros(ROLLOVER_SLOTS, dtype=np.int64)
     if sample is not None and float(sample.get("age_s", np.inf)) <= max_age_s:
         codes = [code for button, code in (("trigger", HID_CLOSE), ("squeeze", HID_OPEN)) if sample.get(button)]
         special[: len(codes)] = codes
-    return {"alphanumeric_state": np.zeros(ROLLOVER_SLOTS, dtype=np.int64), "special_state": special}
+        keys = [ord(key) for button, key in BUTTON_KEYS if sample.get(button)]
+        alnum[: len(keys)] = keys
+    return {"alphanumeric_state": alnum, "special_state": special}
 
 
 def open_xr_buttons(args) -> AbstractContextManager[XrButtons | None]:
