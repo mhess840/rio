@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 from loguru import logger
 
+from rio.apps.kassow.camera_calibration import CameraCalibration, camera_calibration
 from rio.apps.kassow.hardware import JEV_SERIAL, WRIST_SERIAL
 from rio.cfg import Camera
 from rio.workspace import experiments_root
@@ -99,6 +100,21 @@ class KassowExperiment:
             raise ValueError(f"experiment {self.name!r} has a duplicate home pose or instruction")
         if not self.gripper_close < self.gripper_open:
             raise ValueError(f"experiment {self.name!r} needs gripper_close < gripper_open")
+
+    def calibrations(self, overview_serial: str | None = None) -> dict[str, CameraCalibration | None]:
+        """Packaged calibration of each camera this experiment sees, None where a camera has none.
+
+        Args:
+            overview_serial: Overview camera actually in use; defaults to this experiment's.
+
+        Returns:
+            ``wrist``, ``overview`` and ``jev`` to their calibration.
+        """
+        return {
+            "wrist": camera_calibration(WRIST_SERIAL),
+            "overview": camera_calibration(overview_serial or self.overview_serial),
+            "jev": camera_calibration(JEV_SERIAL),
+        }
 
     @property
     def home_path(self) -> Path:
@@ -520,6 +536,11 @@ def apply_kassow_experiment(station) -> KassowExperiment:
         getattr(station, "gripper_start", None),
         getattr(recorder_cfg, "path", None) if getattr(station, "recorder", None) else None,
     )
+    for role, cal in experiment.calibrations(serial).items():
+        if cal is None:
+            logger.warning("{} camera has no packaged calibration (rio/apps/kassow/calibration/)", role)
+        else:
+            logger.info("{} camera {} calibrated {} (loo {:.1f} mm rms)", role, cal.serial, cal.fitted, cal.loo_rms_mm)
     return experiment
 
 

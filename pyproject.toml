@@ -96,7 +96,7 @@ rio_hw = { path = "../rio-hw", editable = true }
 include = ["rio*"]
 
 [tool.setuptools.package-data]
-"rio.apps.kassow" = ["homes/*.json", "inlay/*.jpg"]
+"rio.apps.kassow" = ["homes/*.json", "inlay/*.jpg", "calibration/*.json"]
 "rio.xr" = ["web/*.html", "web/*.js"]
 
 [tool.setuptools.dynamic]
