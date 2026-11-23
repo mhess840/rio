@@ -3,6 +3,9 @@
 
 """Operator inputs of a teleop session: held keys, live motion scale, and recorder keys."""
 
+import os
+import shutil
+
 import numpy as np
 from loguru import logger
 from rio_hw.interfaces.vive_retarget import ClutchRetargeter
@@ -119,6 +122,21 @@ def recorder_ready_for_new(recorder) -> bool:
     status = getter()
     if not isinstance(status, dict):
         return True
+    # Opt-in (RIO_WAIT_FOR_ENCODE=1): the previous encode reads a large raw temp file (~180 MB/s of
+    # recording at 100 Hz with two cameras); on a nearly full disk a second one on top can fill it.
+    # With RIO_MIN_FREE_GB set, only wait while free space in RIO_EXPERIMENTS_DIR is below that.
+    if os.environ.get("RIO_WAIT_FOR_ENCODE") == "1" and status.get("is_saving", False):
+        min_free = float(os.environ.get("RIO_MIN_FREE_GB", "0") or 0)
+        path = os.path.abspath(os.path.expanduser(os.environ.get("RIO_EXPERIMENTS_DIR", ".")))
+        while not os.path.exists(path) and os.path.dirname(path) != path:
+            path = os.path.dirname(path)  # the workspace may not exist yet; measure its disk
+        try:
+            free_gb = shutil.disk_usage(path).free / 1e9
+        except OSError:
+            free_gb = 0.0
+        if min_free <= 0 or free_gb < min_free:
+            logger.warning(f"Waiting for the previous encode ({free_gb:.0f} GB free)")
+            return False
     return bool(status.get("is_closed", False))
 
 
@@ -129,7 +147,7 @@ def handle_recorder_start(env, keys: set[str], previous: set[str], recording: bo
     if "n" not in keys - previous:
         return recording
     if not recorder_ready_for_new(env.recorder):
-        logger.warning("Still recording — press 's' before starting the next trajectory")
+        logger.warning("Previous trajectory still recording or encoding — wait, then press 'n' again")
         return recording
     env.recorder.new_trajectory(wait=False)
     term("\n ============================================= ")

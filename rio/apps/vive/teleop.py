@@ -14,6 +14,7 @@ between SteamVR and the robot.
 
 import math
 import multiprocessing as mp
+import os
 from collections.abc import Callable
 from contextlib import nullcontext
 from typing import Any, Protocol
@@ -40,8 +41,17 @@ from rio.apps.vive.controls import (
     merge_held_keys,
     sync_scaled_speeds,
 )
+from rio.apps.vive.status import StatusFile
 from rio.envs.env import make_env
 from rio.xr.buttons import open_xr_buttons
+
+
+def _recorder_status(recorder) -> dict:
+    """Encode state of the recorder for the status file (``saving`` = background encode running)."""
+    status = recorder.get_state() if recorder is not None and hasattr(recorder, "get_state") else None
+    if not isinstance(status, dict):
+        return {}
+    return {"saving": bool(status.get("is_saving")), "recorder_failed": bool(status.get("failed"))}
 
 
 class SessionHoming(Protocol):
@@ -193,6 +203,13 @@ def teleop_vive_hand(
 
     previous_keys: set[str] = set()
     t_last_valid_pose = time.now()
+    status_file = StatusFile()
+    # After 's' the arm first comes to rest, then KORD moveJ homes it. Switching from streaming to moveJ
+    # while the arm still moves trips the controller (JTORQUE_DEVIATION / PSTOP). 0 = home at once.
+    home_settle_s = float(os.environ.get("RIO_HOME_SETTLE_S", "0") or 0)
+    home_due: float | None = None  # time from which homing may start
+    home_deadline = 0.0
+    last_eef = None
     action = None
     recording = False
 
@@ -237,7 +254,7 @@ def teleop_vive_hand(
 
                 save_sample(env, eef_pose, joint_q)
             if args.clutch_key in pressed:
-                if homing_active():
+                if homing_active() or home_due is not None:
                     logger.info("Still homing — wait for Home reached, then clutch")
                 elif retargeter.engaged:
                     retargeter.disengage()
@@ -337,7 +354,27 @@ def teleop_vive_hand(
                     retargeter.disengage()
                     logger.info("Clutch released for home")
                 retargeter.hold_pose(eef_pose)
-                homing.begin(joint_q, t_sample)
+                if home_settle_s > 0:
+                    home_due, home_deadline = t_sample + home_settle_s, t_sample + 3.0 * home_settle_s + 1.0
+                    logger.info("Arm settling for {:.1f}s before homing", home_settle_s)
+                else:
+                    homing.begin(joint_q, t_sample)
+            if home_due is not None and homing is not None and t_sample >= home_due:
+                tcp_speed = 0.0 if last_eef is None else float(np.linalg.norm(eef_pose[:3] - last_eef[:3])) / dt
+                if tcp_speed < 0.005 or t_sample >= home_deadline:
+                    home_due = None
+                    retargeter.hold_pose(eef_pose)
+                    homing.begin(joint_q, t_sample)
+            last_eef = eef_pose.copy()
+            status_file.update(
+                recording=recording,
+                engaged=retargeter.engaged,
+                tracking=pose_valid,
+                homing=homing_active() or home_due is not None,
+                gripper_cmd=float(gripper_cmd),
+                gripper_closed=gripper is not None and gripper_cmd < 0.5 * (gripper_open + gripper_close),
+                lazy=lambda: _recorder_status(env.recorder),
+            )
             if visualizer:
                 visualizer.log_frame("world/teleop_target", arm_target_pose, axis_length=0.08)
                 visualizer.log_env_state("env", step)

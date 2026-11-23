@@ -390,6 +390,28 @@ def test_n_starts_while_previous_encode_runs():
     assert env.recorder.calls == [("new_trajectory", False)]
 
 
+def test_n_waits_for_the_encode_when_asked(monkeypatch):
+    from rio.apps.vive.controls import handle_recorder_start
+
+    class FakeRecorder:
+        saving = True
+
+        def get_state(self):
+            return {"is_closed": True, "is_saving": self.saving}
+
+        def new_trajectory(self, wait=False):
+            pass
+
+    class FakeEnv:
+        recorder = FakeRecorder()
+
+    monkeypatch.setenv("RIO_WAIT_FOR_ENCODE", "1")
+    env = FakeEnv()
+    assert handle_recorder_start(env, {"n"}, set(), False) is False
+    monkeypatch.setenv("RIO_MIN_FREE_GB", "0.000001")  # enough space: start despite the running encode
+    assert handle_recorder_start(env, {"n"}, set(), False) is True
+
+
 def test_s_warns_when_not_recording():
     from rio.apps.vive.controls import handle_recorder_save
 
