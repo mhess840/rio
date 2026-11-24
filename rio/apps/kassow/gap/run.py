@@ -90,6 +90,9 @@ class Args:
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
     home_joint_speed: float = 0.15
     """Fastest joint speed of the start moveJ, rad/s."""
+    adapt: bool = True
+    """Real-cell adaptation of the perception (``adapt.py``): carton by text prompt, walls by multi-height
+    prompts. ``--no-adapt`` runs the package's perception unchanged (it fails on the real images of 2026-11-24)."""
     fixtures: Literal["measured", "twin"] = "measured"
     """Crate and tray where the cell's tape measures put them (``scene.json``), or where ``scene.py`` does."""
     mw: str = "Thread"
@@ -103,6 +106,7 @@ class Setup:
     graph_dir: Path
     frames: Frames
     calibrations: dict[str, CameraCalibration]
+    overrides: dict[str, Any]
     kin: Any
     start_q: np.ndarray
     guard: Guard
@@ -134,6 +138,15 @@ def setup(args: Args) -> Setup:
     install_shims(kassow_task_module(folder, shift))
     sys.path.insert(0, str(folder / "gap"))  # calib, vision, sam31, as perception.py does
     sys.path.insert(0, str(graph_dir / "scripts"))  # the scripts do the same; one shared ``kin`` module
+    overrides: dict[str, Any] = {}
+    if args.adapt:
+        import perception  # ty: ignore[unresolved-import]  # the package's, from the scripts folder
+
+        from . import adapt
+
+        del perception
+        adapt.install()
+        overrides = dict(adapt.OVERRIDES)
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
@@ -144,7 +157,7 @@ def setup(args: Args) -> Setup:
     guard = Guard(kin, keep_out, floor_z=frames.table_height_m + FLOOR_CLEARANCE_M)
     logger.add(log_dir / "run.log", level="INFO")
     logger.info("package {} graph {} log {}", folder, args.graph, log_dir)
-    return Setup(folder, graph_dir, frames, calibrations, kin, start_q, guard, log_dir)
+    return Setup(folder, graph_dir, frames, calibrations, overrides, kin, start_q, guard, log_dir)
 
 
 def load_script_module(path: Path, name: str):
@@ -368,7 +381,7 @@ def command_check(args: Args) -> bool:
     print(f"jev keep-out centre (world): {np.round(s.guard.keep_out[0][0], 3).tolist()} r={CAMERA_CLEARANCE_M} m")
     arm = DryArm(s.kin, q0, DEMO_START_OPENING)
     tools = CellTools(arm, lambda role: None, s.calibrations, s.frames, s.guard, Operator(auto=True))
-    runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir))
+    runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir), overrides=s.overrides)
     grasp, insert = plan_from_priors(runner)
     print("motion plan from the priors (23 deg carton, design walls), virtual arm:")
     ok = walk_plan(runner, grasp, insert)
@@ -417,7 +430,7 @@ def command_look(args: Args) -> bool:
         from .cell import save_frames
 
         save_frames(s.log_dir / "frames", tools.get_observation())
-        runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir))
+        runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir), overrides=s.overrides)
         look = runner.run_node("grasp/look")
         print(f"carton: tilt {look['tilt_deg']} deg, IoU {look['iou']:.2f}, SAM {look['score']:.2f}")
         slot = runner.run_node("insert/slot", {"space": 1})
@@ -447,7 +460,9 @@ def command_run(args: Args) -> Result:
             if args.start and not move_to_start(env, s, operator, args.home_joint_speed):
                 return Result("stopped", reason="start pose not reached")
         tools = CellTools(arm, photo, s.calibrations, s.frames, s.guard, operator, args.speed_scale)
-        runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir), should_stop=operator.stopped)
+        runner = Runner(
+            s.graph_dir, tools, on_event=event_logger(s.log_dir), should_stop=operator.stopped, overrides=s.overrides
+        )
         result = runner.run()
     mode = "dry run " if args.dry_run else ""
     print(f"{mode}{result.status}: {result.reason} (log {s.log_dir})", flush=True)

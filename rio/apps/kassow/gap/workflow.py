@@ -120,6 +120,7 @@ class Runner:
         call_tool: The cell's tools.
         on_event: Receives every event (log, terminal).
         should_stop: Polled before every node; True stops the run.
+        overrides: Script nodes to run with another ``run(ctx, **inputs)``, by node path (``insert/slot``).
     """
 
     def __init__(
@@ -129,7 +130,9 @@ class Runner:
         *,
         on_event: Callable[[Event], None] | None = None,
         should_stop: Callable[[], bool] | None = None,
+        overrides: dict[str, Callable[..., Any]] | None = None,
     ) -> None:
+        self.overrides = dict(overrides or {})
         self.graph_dir = Path(graph_dir)
         self.workflow = json.loads((self.graph_dir / "workflow.json").read_text())
         if self.workflow.get("version") != 3:
@@ -232,8 +235,17 @@ class Runner:
             return self._timed(path, "tool", str(node["tool"]), inputs, lambda: self.call_tool(node["tool"], inputs))
         if kind == "script":
             script = self.graph_dir / node["script"]
-            run = self._scripts.get(str(script)) or self._scripts.setdefault(str(script), load_script(script))
             ctx = NodeContext(self._tool_from(path), path)
+            if path in self.overrides:
+                override = self.overrides[path]
+                return self._timed(
+                    path,
+                    "script",
+                    f"real-cell:{getattr(override, '__name__', 'override')}",
+                    inputs,
+                    lambda: override(ctx, **inputs),
+                )
+            run = self._scripts.get(str(script)) or self._scripts.setdefault(str(script), load_script(script))
             return self._timed(path, "script", script.name, inputs, lambda: run(ctx, **inputs))
         raise ValueError(f"{path}: node type {kind!r} is not supported here")
 
