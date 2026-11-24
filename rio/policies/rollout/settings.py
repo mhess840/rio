@@ -89,6 +89,8 @@ class RolloutSettings:
     gripper_encoding: GripperEncoding
     gripper_state_source: str
     joint_serve: bool
+    # Joint waypoints go to the arm as velocities (``joint_vel`` controller) instead of streamJ targets.
+    joint_velocity: bool
     max_pos_speed: float
     max_rot_speed: float
     max_joint_speed: float
@@ -151,6 +153,7 @@ class RolloutSettings:
             },
             gripper_state_source=str(getattr(policy, "gripper_state_source", "measured")),
             joint_serve=is_joint_serve(args),
+            joint_velocity=is_joint_serve(args) and str(getattr(arm_cfg, "robot_controller", "")) == "joint_vel",
             max_pos_speed=require_speed_limit(
                 "arm_cfg.max_pos_speed", getattr(arm_cfg, "max_pos_speed", 0.45) or 0.45, MAX_POLICY_POS_SPEED
             ),

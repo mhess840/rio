@@ -14,6 +14,7 @@ from rio.gripper import snap_gripper
 from rio.rotations import principal_rotvec
 from rio.schema import ArmState
 
+from .joint_servo import JointVelocityServo
 from .safety import RolloutSafetyCfg, move_action_checked
 from .settings import RolloutSettings
 
@@ -232,6 +233,7 @@ class CommandStreamer:
         self.last_sent = self.action.copy()
         self.has_action = False
         self.startup_goal: np.ndarray | None = None
+        self.servo = JointVelocityServo(settings.max_joint_speed) if settings.joint_velocity else None
 
     def measured(self) -> np.ndarray:
         """Live pose (TCP or joints) plus the current gripper command, as an action."""
@@ -263,6 +265,8 @@ class CommandStreamer:
         """Forget the waypoints being played, e.g. on an operator takeover or hand-back."""
         self.interpolator.reset()
         self.startup_goal = None
+        if self.servo is not None:
+            self.servo.reset()
 
     def pull(self, queue) -> None:
         """Take the next queued waypoint once the previous one has been interpolated."""
@@ -288,7 +292,9 @@ class CommandStreamer:
             self.interpolator.add(next_act)
 
     def _send(self, command: np.ndarray, target_time: float, limits: RolloutSafetyCfg) -> None:
-        sent = move_action_checked(self.env, command, target_time, joint_serve=self.settings.joint_serve, limits=limits)
+        sent = move_action_checked(
+            self.env, command, target_time, joint_serve=self.settings.joint_serve, limits=limits, servo=self.servo
+        )
         # Remember the point the arm was given. The unclamped step would walk ahead while the arm lags,
         # and the next tick would abort on that bookkeeping pose.
         self.action = sent

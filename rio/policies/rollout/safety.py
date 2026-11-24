@@ -14,6 +14,8 @@ from rio_hw import time
 from rio.arm_resume import ArmAlarm
 from rio.schema import ArmState
 
+from .joint_servo import JointVelocityServo
+
 # Reviewed in code, not on the command line: station speed overrides above these are refused.
 MAX_POLICY_POS_SPEED = 0.5  # m/s
 MAX_POLICY_ROT_SPEED = 1.0  # rad/s
@@ -139,8 +141,24 @@ def clamp_tcp_lead(command: np.ndarray, measured: np.ndarray, limits: RolloutSaf
     return limited.astype(np.float32, copy=False)
 
 
-def move_action_checked(env, command, target_time: float, *, joint_serve: bool, limits: RolloutSafetyCfg) -> np.ndarray:
+def move_action_checked(
+    env,
+    command,
+    target_time: float,
+    *,
+    joint_serve: bool,
+    limits: RolloutSafetyCfg,
+    servo: JointVelocityServo | None = None,
+) -> np.ndarray:
     """Check fresh feedback immediately before dispatching one arm/gripper command.
+
+    Args:
+        env: Started environment.
+        command: Arm target (TCP pose or joints) plus gripper.
+        target_time: Deadline of the command.
+        joint_serve: The command holds joints, not a TCP pose.
+        limits: Fail-closed rollout limits.
+        servo: For joint commands on a ``joint_vel`` arm: turns the joint target into a velocity.
 
     Returns:
         The command actually sent. A TCP lead is pulled back toward the measured pose first, and that
@@ -154,7 +172,14 @@ def move_action_checked(env, command, target_time: float, *, joint_serve: bool, 
     require_arm_state_safe(state, command, now=time.now(), joint_serve=joint_serve, limits=limits)
     if not np.isfinite(target_time):
         raise RuntimeError("Invalid command deadline")
-    env.move(command, t_cmd_target=target_time)
+    if servo is None:
+        env.move(command, t_cmd_target=target_time)
+    else:
+        joints = np.asarray(command, dtype=np.float64).reshape(-1)
+        measured = np.asarray(state["joint_q"], dtype=np.float64).reshape(-1)
+        qd = servo.velocity(joints[: measured.shape[0]], measured, time.now())
+        env.robot.move_gripper(float(joints[measured.shape[0]]), target_time)
+        env.robot.arm.speedJ(qd.tolist(), target_time)
     return np.asarray(command, dtype=np.float32)
 
 

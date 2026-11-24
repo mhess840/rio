@@ -149,7 +149,7 @@ class RolloutEpisode:
             s.ticks_per_action,
             s.action_hz,
             "guided" if s.use_rtc else "off",
-            "joints/moveJ" if s.joint_serve else "tcp/task_pos_ik",
+            ("joints/VelCmd" if s.joint_velocity else "joints/moveJ") if s.joint_serve else "tcp/task_pos_ik",
         )
         logger.info("Execute {} steps of each predicted chunk, then replan", s.n_execute)
         if s.use_rtc:

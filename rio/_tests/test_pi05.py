@@ -907,13 +907,29 @@ def test_infer_action_space_rejects_tcp_ckpt_in_joint_mode():
     assert infer_action_space(joint_cfg, "joints") == "joints"
 
 
-def test_pi05_lerobot_joint_cfg_sets_movej():
+def test_pi05_lerobot_joint_cfg_streams_joint_velocities():
     from examples.policy_cfgs.pi05_lerobot_joint import Pi05LerobotJointCfg
+    from rio.policies.rollout import RolloutSettings
 
-    cfg = Pi05LerobotJointCfg(policy_path="ckpts/pi05_joints", instruction="do the task")
+    cfg = Pi05LerobotJointCfg(experiment="pick", policy_path="ckpts/pi05_joints", instruction="do the task")
     assert cfg.action_space == "joint_pos"
+    # streamJ fell behind and tripped JTORQUE (2026-11-24); in pick, joint targets go out as VelCmd.
+    assert cfg.arm_cfg.robot_controller == "joint_vel"
+    assert cfg.arm_cfg.max_joint_accel == pytest.approx(1.5)
+    settings = RolloutSettings.from_args(cfg)
+    assert settings.joint_serve and settings.joint_velocity
+
+
+@pytest.mark.parametrize("experiment", ["sort", "organize"])
+def test_pi05_lerobot_joint_cfg_keeps_streamj_outside_pick(experiment):
+    from examples.policy_cfgs.pi05_lerobot_joint import Pi05LerobotJointCfg
+    from rio.policies.rollout import RolloutSettings
+
+    cfg = Pi05LerobotJointCfg(experiment=experiment, policy_path="ckpts/pi05_joints", instruction="do the task")
     assert cfg.arm_cfg.robot_controller == "joint_pos"
     assert cfg.arm_cfg.stream_j_speed == pytest.approx(0.15)
+    settings = RolloutSettings.from_args(cfg)
+    assert settings.joint_serve and not settings.joint_velocity
     assert cfg.policy_node_cfg.action_dim == 8
     assert cfg.policy_cfg.action_space == "joints"
 
@@ -992,3 +1008,13 @@ def test_serve_control_enter_toggles_pause_and_q_quits():
     assert pause.is_set()
     apply_serve_control("q", pause, quit_ev)
     assert quit_ev.is_set()
+
+
+def test_pi05_lerobot_tcp_cfg_in_pick_keeps_its_controller():
+    from examples.policy_cfgs.pi05_lerobot import Pi05LerobotCfg
+    from rio.policies.rollout import RolloutSettings
+
+    cfg = Pi05LerobotCfg(experiment="pick", policy_path="ckpts/pi05", instruction="do the task")
+    assert cfg.arm_cfg.robot_controller == "task_pos_ik"
+    settings = RolloutSettings.from_args(cfg)
+    assert not settings.joint_serve and not settings.joint_velocity
