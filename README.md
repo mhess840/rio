@@ -65,6 +65,15 @@ uv sync --frozen --group docs
 uv run mkdocs serve
 ```
 
+## Video recording of rollouts
+
+`rio/data/video_record.py` (`CameraVideoRecorder`) records a camera of a running station to an MP4 file
+(ffmpeg, 15 fps) next to a policy rollout; it was used for the WAM study recordings on 2026-11-24. The hook in
+`rio/policies/serve.py` (`--record-video`, `--record-camera`, `_video_recorder`) is **commented out**, marked
+`VIDEO-RECORD`: the recording thread polls the camera and encodes on the station computer, and we do not want
+that extra load on the cameras and the control loop in normal runs. To use it again, uncomment the
+`VIDEO-RECORD` lines in `serve.py`; the recorder and its test (`rio/_tests/test_video_record.py`) stay active.
+
 ## Citation
 
 If you use RIO in your research, please cite our paper:

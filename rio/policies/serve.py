@@ -13,6 +13,8 @@ import tyro
 from loguru import logger
 from rio_hw.middleware import ServerManager
 
+# VIDEO-RECORD (disabled, see README.md "Video recording of rollouts"):
+# from rio.data.video_record import CameraVideoRecorder
 from rio.envs.env import make_env
 from rio.policies.rollout import RolloutSafetyCfg, default_diag_dir, policy_loop
 
@@ -53,6 +55,7 @@ def serve(args, *, open_dagger: DaggerOpener | None = None) -> None:
             env,
             clients["policy"]() as policy,
             clients["visualizer"]() if clients["visualizer"] else nullcontext() as visualizer,
+            # _video_recorder(args, env),  # VIDEO-RECORD (disabled, see README.md "Video recording of rollouts")
         ):
             try:
                 if dagger_round is None or open_dagger is None:
@@ -65,6 +68,18 @@ def serve(args, *, open_dagger: DaggerOpener | None = None) -> None:
     logger.info("Serve process exiting")
 
 
+# VIDEO-RECORD (disabled, see README.md "Video recording of rollouts"):
+# def _video_recorder(args, env) -> AbstractContextManager:
+#     """Recorder of ``args.record_camera`` to ``args.record_video``, or a no-op without a path."""
+#     path = getattr(args, "record_video", None)
+#     if not path:
+#         return nullcontext()
+#     camera = args.record_camera
+#     if camera not in env.cameras:
+#         raise ValueError(f"record_camera {camera!r} is not a camera of this station ({sorted(env.cameras)})")
+#     return CameraVideoRecorder(env.cameras[camera], path)
+
+
 def serve_args(policy_cfg_cls: type) -> type:
     """``policy_cfg_cls`` plus the rollout options of the command line (diagnostics, unload, safety)."""
     # The station config is chosen at run time, so the base is only known dynamically.
@@ -75,6 +90,11 @@ def serve_args(policy_cfg_cls: type) -> type:
         diag_dir: str = str(default_diag_dir())
         unload_policy: bool = False
         safety_cfg: RolloutSafetyCfg = field(default_factory=RolloutSafetyCfg)
+        # VIDEO-RECORD (disabled, see README.md "Video recording of rollouts"):
+        # record_video: str | None = None
+        # """MP4 path to record ``record_camera`` to while the process runs; off when unset."""
+        # record_camera: str = "camera_2"
+        # """Camera key to record (``camera_2`` is the overview camera of the Kassow experiments)."""
 
     ServeArgs.__doc__ = policy_cfg_cls.__doc__
     return ServeArgs
