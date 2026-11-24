@@ -12,6 +12,8 @@ Three steps, each safe to repeat::
 
     # 1. No hardware: package, calibrations, kinematics, and the whole motion plan from the priors.
     uv run python -m rio.apps.kassow.gap check
+    # 1b. Once: turn the jev camera to the twin's view (-10 deg about its optical x), then recalibrate it.
+    uv run python -m rio.apps.kassow.gap aim
     # 2. Fixed cameras only, no arm: SAM 3.1 on the overview and jev images, then the plan from them.
     uv run python -m rio.apps.kassow.gap look
     # 3. The graph. --dry-run: virtual arm, real cameras. Without it, every motion waits for approval.
@@ -59,8 +61,13 @@ DEMO_START_OPENING = 0.66
 class Args:
     """GaP graph rollout on the Kassow cell."""
 
-    command: tyro.conf.Positional[Literal["check", "look", "run"]] = "check"
-    """check: offline plan. look: fixed cameras + SAM, no arm. run: the graph."""
+    command: tyro.conf.Positional[Literal["check", "aim", "look", "run"]] = "check"
+    """check: offline plan. aim: turn the jev camera to the twin's view. look: fixed cameras + SAM, no arm.
+    run: the graph."""
+    jev_tilt_deg: float = -10.0
+    """aim: the twin's turn of the jev camera about its optical x axis (``KASSOW_JEV_TILT_DEG``)."""
+    no_window: bool = False
+    """aim: only print and write ``aim.png``, no window."""
     package: Path | None = None
     """The package's twin folder (``kassow_sort_steckinlay``); default ``$RIO_GAP_TWIN`` or ``~/gap_package/...``."""
     graph: str = "insert_v2"
@@ -346,6 +353,38 @@ def command_check(args: Args) -> bool:
     return ok
 
 
+def command_aim(args: Args) -> bool:
+    """Live jev view with the twin's target view over it, until ``q`` in the window or Ctrl-C."""
+    import calib  # ty: ignore[unresolved-import]
+    import vision  # ty: ignore[unresolved-import]
+
+    from .aim import aim
+
+    s = setup(args)
+    outlines = []
+    for strip in (0, 1):
+        hinge, rot = vision.wall_pose(calib.CRATE_P, calib.CRATE_R, strip)
+        outlines.append((f"Wand {strip}", vision.box_corners(vision.panel_xform(hinge, rot), vision.PANEL_HALF)))
+    outlines.append(("Schachtel", vision.box_corners(calib.carton_prior(), vision.CARTON_HALF)))
+    wrist = json.loads((Path(__file__).resolve().parents[1] / "calibration" / "wrist.json").read_text())
+    with cameras(("jev",), s.calibrations, args.mw) as photo:
+        try:
+            aim(
+                lambda: photo("jev"),
+                s.calibrations["jev"],
+                s.frames.world_from_base,
+                outlines,
+                args.jev_tilt_deg,
+                np.asarray(wrist["base_from_marker"], dtype=float),
+                s.log_dir,
+                show=not args.no_window,
+            )
+        except KeyboardInterrupt:
+            pass
+    print(f"last view: {s.log_dir / 'aim.png'}")
+    return True
+
+
 def command_look(args: Args) -> bool:
     """Fixed cameras and SAM 3.1, no arm: the carton from the overview, bay 1 from the jev camera, then the plan."""
     s = setup(args)
@@ -440,6 +479,8 @@ def move_to_start(env, s: Setup, operator: Operator, home_joint_speed: float) ->
 def main(args: Args) -> None:
     if args.command == "check":
         ok = command_check(args)
+    elif args.command == "aim":
+        ok = command_aim(args)
     elif args.command == "look":
         ok = command_look(args)
     else:

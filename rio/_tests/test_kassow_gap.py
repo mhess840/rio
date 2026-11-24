@@ -164,3 +164,17 @@ def test_set_grip_maps_fraction_and_width():
     assert tools("robot.get_gripper", {})["position"] > 0.12  # a dry close holds the carton
     with pytest.raises(ValueError):
         tools("robot.set_grip", {})
+
+
+def test_aim_finds_the_missing_tilt_and_names_it():
+    from rio.apps.kassow.gap.aim import advice, missing_rotation, project
+
+    k = np.array([[600.0, 0, 320], [0, 600.0, 240], [0, 0, 1]])
+    camera = np.eye(4)
+    goal = camera.copy()
+    goal[:3, :3] = Rotation.from_euler("x", -10, degrees=True).as_matrix()
+    corners = np.array([[-0.1, 0.2, 1.0], [0.0, 0.2, 1.0], [0.0, 0.3, 1.0], [-0.1, 0.3, 1.0]])
+    rv = missing_rotation(project(corners, camera, k), project(corners, goal, k), k)
+    assert np.allclose(np.degrees(rv), [-10.0, 0.0, 0.0], atol=0.05)
+    assert advice(rv)[0].startswith("nach UNTEN neigen: 10.0")
+    assert advice(np.zeros(3)) == ["PASST (alle Winkel < 1 deg)"]
