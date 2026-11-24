@@ -1,0 +1,448 @@
+# SPDX-FileCopyrightText: 2026 RIO Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""The ``robot.*`` tools of the GaP package's graphs, on the real Kassow cell.
+
+The package's ``insert_v2`` graph calls six tools (RoboSimStudio names):
+
+=============================  ==============================================================
+``robot.get_observation``      RGB, pose and intrinsics of the jev, overview and wrist cameras
+``robot.forward_kinematics``   with ``joint_configs=[]``: the measured joints
+``robot.get_ee_pose``          the twin TCP (flange + 0.19 m) in the twin's world frame
+``robot.execute_trajectory``   a dense joint path (50 Hz waypoints), streamed with the
+                               joint velocity servo after a safety check and operator approval
+``robot.set_grip``             AG95 opening from ``fraction_closed`` or ``width_m``
+``robot.get_gripper``          measured AG95 opening, ``position`` 1 open, 0 shut
+=============================  ==============================================================
+
+Poses are in the twin's world (``twin.Frames``). Camera poses come from the
+packaged rio calibrations (``rio/apps/kassow/calibration``), not from the package.
+"""
+
+from __future__ import annotations
+
+import itertools
+import queue
+import sys
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import numpy as np
+from loguru import logger
+from scipy.spatial.transform import Rotation
+
+from rio.apps.kassow.camera_calibration import CameraCalibration
+
+from .twin import JAW_STROKE_M, TCP_OFFSET_M, Frames, from_se3, se3
+from .workflow import Stopped
+
+CONTROL_DT_S = 0.02
+"""Waypoint spacing of ``move_line.py`` (``control_hz=50``)."""
+TICK_S = 0.01
+"""Servo tick (100 Hz, the arm's command rate)."""
+MAX_JOINT_SPEED = 0.6
+"""Feed-forward ceiling of the servo and the fastest waypoint step a path may ask for, rad/s."""
+MAX_TRACKING_RAD = 0.08
+"""Stop when a joint lags its target by more than this."""
+SETTLE_RAD = 0.004
+"""A path has ended when every joint is this close to its last waypoint."""
+SETTLE_TIMEOUT_S = 4.0
+MAX_START_GAP_RAD = 0.03
+"""A path must start this close to the measured joints."""
+MAX_TRAVEL_RAD = np.radians([100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 135.0])
+"""Per-joint limit of one path (the same as ``skills.TARGET_MAX_TRAVEL_RAD`` on ``graph-handeye``)."""
+CAMERA_CLEARANCE_M = 0.28
+"""Arm centre line to the jev camera (2026-11-16: the arm touched it at 190 mm)."""
+FLOOR_CLEARANCE_M = 0.03
+"""The TCP stays this far above the work surface."""
+CARTON_THICKNESS_M = 0.024
+"""What a dry run pretends the closed jaws stopped on."""
+GRIPPER_SETTLE_S = 1.5
+"""AG95 feedback arrives at about 2 Hz; wait for a fresh reading."""
+
+
+class Arm(Protocol):
+    """The arm and gripper under the tools."""
+
+    def joints(self) -> np.ndarray: ...
+    def world_flange(self) -> np.ndarray: ...
+    def follow(self, path: np.ndarray, dt: float, should_stop: Callable[[], bool]) -> None: ...
+    def opening(self) -> float: ...
+    def set_opening(self, opening: float, wait_s: float) -> None: ...
+
+
+Photo = Callable[[str], np.ndarray | None]
+"""``photo(role)``: a fresh RGB frame of ``wrist``, ``overview`` or ``jev``; None when that camera is off."""
+
+
+@dataclass
+class Guard:
+    """Checks a joint path before it runs.
+
+    Attributes:
+        kin: The package's kinematics (``scripts/kin.py``): link positions, joint limits.
+        keep_out: World points the arm's centre line keeps away from, with their radius.
+        floor_z: Lowest world z of the TCP.
+    """
+
+    kin: Any
+    keep_out: list[tuple[np.ndarray, float]]
+    floor_z: float
+    max_travel: np.ndarray = field(default_factory=lambda: MAX_TRAVEL_RAD.copy())
+
+    def problems(self, path: np.ndarray, q_now: np.ndarray, dt: float) -> list[str]:
+        """Every reason not to run ``path`` (rows of 7 joint angles, spaced ``dt``) from ``q_now``."""
+        out = []
+        if path.ndim != 2 or path.shape[1] != 7 or not np.isfinite(path).all():
+            return ["the path is not a finite N x 7 array"]
+        gap = np.max(np.abs(path[0] - q_now))
+        if gap > MAX_START_GAP_RAD:
+            out.append(f"starts {np.degrees(gap):.1f} deg away from the measured joints")
+        steps = np.abs(np.diff(np.vstack([q_now, path]), axis=0))
+        fastest = float(np.max(steps)) / dt
+        if fastest > MAX_JOINT_SPEED:
+            out.append(f"asks for {fastest:.2f} rad/s (limit {MAX_JOINT_SPEED})")
+        lo, hi = self.kin.lo, self.kin.hi
+        if (path < lo - 1e-6).any() or (path > hi + 1e-6).any():
+            out.append("leaves the joint limits")
+        every = np.vstack([q_now, path])
+        span = every.max(axis=0) - every.min(axis=0)
+        over = np.flatnonzero(span > self.max_travel)
+        if over.size:
+            out.append(f"joints {[int(j) + 1 for j in over]} travel more than allowed ({np.degrees(span).round(0)} deg)")
+        worst_clear, worst_z = np.inf, np.inf
+        for q in [*path[:: max(1, len(path) // 40)], path[-1]]:
+            points = self.chain(np.asarray(q))
+            worst_z = min(worst_z, float(points[-1][2]))
+            for centre, radius in self.keep_out:
+                clear = _distance_to_polyline(centre, points)
+                worst_clear = min(worst_clear, clear - radius)
+        if worst_clear < 0:
+            out.append(f"passes {-1000 * worst_clear:.0f} mm inside a camera keep-out")
+        if worst_z < self.floor_z:
+            out.append(f"TCP goes down to z={worst_z:.3f} m (floor {self.floor_z:.3f})")
+        return out
+
+    def chain(self, q: np.ndarray) -> np.ndarray:
+        """World positions of the arm's body origins from base to flange, then the TCP."""
+        p_tcp, _ = self.kin.tcp(q)  # runs mj_kinematics for q
+        bodies = self.kin.data.xpos[1 : self.kin.flange + 1]
+        world = self.kin.base_p + self.kin.base_r.apply(bodies)
+        return np.vstack([world, p_tcp])
+
+
+def _distance_to_polyline(point: np.ndarray, line: np.ndarray) -> float:
+    best = np.inf
+    for a, b in itertools.pairwise(line):
+        ab = b - a
+        t = 0.0 if not ab.any() else float(np.clip(np.dot(point - a, ab) / np.dot(ab, ab), 0.0, 1.0))
+        best = min(best, float(np.linalg.norm(point - (a + t * ab))))
+    return best
+
+
+class Operator:
+    """The person at the cell, answering on stdin: Enter or ``y`` runs a motion, ``q`` stops.
+
+    Lines are read on a thread, so a ``q`` typed during a motion stops it at the next servo tick.
+    Run under ``tail -f keys | ...`` to answer from another shell by appending lines.
+
+    Args:
+        auto: Approve every motion without asking (dry runs).
+    """
+
+    def __init__(self, auto: bool = False) -> None:
+        self.auto = auto
+        self._lines: queue.Queue[str] = queue.Queue()
+        self._stop = threading.Event()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        for line in sys.stdin:
+            word = line.strip().lower()
+            if word in ("q", "quit", "stop", "n", "no"):
+                self._stop.set()
+            self._lines.put(word)
+
+    def stopped(self) -> bool:
+        """True once the operator has typed ``q``."""
+        return self._stop.is_set()
+
+    def confirm(self, text: str) -> bool:
+        """Show ``text`` and wait for Enter/``y`` (True) or ``q``/``n`` (False)."""
+        print(f"\n>>> {text}\n>>> Enter or y = run, q = stop", flush=True)
+        if self.auto:
+            print(">>> (dry run: approved)", flush=True)
+            return not self.stopped()
+        while True:
+            word = self._lines.get()
+            if word in ("", "y", "yes", "go", "weiter"):
+                return not self.stopped()
+            if word in ("q", "quit", "stop", "n", "no"):
+                return False
+
+
+class CellTools:
+    """The ``robot.*`` tools on one arm, one set of cameras and one operator.
+
+    Args:
+        arm: Live or dry arm.
+        photo: Fresh RGB frame per camera role.
+        calibrations: Camera calibration per role (``wrist``, ``overview``, ``jev``).
+        frames: Twin world and Kassow base.
+        guard: Path checks.
+        operator: Approves each motion.
+        speed_scale: Plays every path this much slower than planned (0.5: half speed).
+    """
+
+    def __init__(
+        self,
+        arm: Arm,
+        photo: Photo,
+        calibrations: dict[str, CameraCalibration],
+        frames: Frames,
+        guard: Guard,
+        operator: Operator,
+        speed_scale: float = 1.0,
+    ) -> None:
+        if not 0.0 < speed_scale <= 1.0:
+            raise ValueError("speed_scale must be in (0, 1]")
+        self.speed_scale = speed_scale
+        self.arm = arm
+        self.photo = photo
+        self.calibrations = calibrations
+        self.frames = frames
+        self.guard = guard
+        self.operator = operator
+        self.tools: dict[str, Callable[..., dict[str, Any]]] = {
+            "robot.get_observation": self.get_observation,
+            "robot.forward_kinematics": self.forward_kinematics,
+            "robot.get_ee_pose": self.get_ee_pose,
+            "robot.execute_trajectory": self.execute_trajectory,
+            "robot.set_grip": self.set_grip,
+            "robot.get_gripper": self.get_gripper,
+        }
+
+    def __call__(self, name: str, inputs: dict[str, Any]) -> dict[str, Any]:
+        if name not in self.tools:
+            raise KeyError(f"the real cell has no tool {name!r}")
+        return self.tools[name](**inputs)
+
+    # --- reading --------------------------------------------------------------
+
+    def get_observation(self) -> dict[str, Any]:
+        """Every camera now: ``{"cameras": [{name, rgb, pose, intrinsics}]}`` in the twin's world."""
+        cameras = []
+        for role, cal in self.calibrations.items():
+            rgb = self.photo(role)
+            if rgb is None:
+                continue
+            if cal.is_wrist:
+                assert cal.tcp_from_camera is not None
+                pose = self.arm.world_flange() @ cal.tcp_from_camera
+            else:
+                assert cal.base_from_camera is not None
+                pose = self.frames.to_world(cal.base_from_camera)
+            cameras.append({"name": role, "rgb": rgb, "pose": se3(pose), "intrinsics": cal.camera_matrix.tolist()})
+        return {"cameras": cameras}
+
+    def forward_kinematics(self, joint_configs: list | None = None) -> dict[str, Any]:
+        """The measured joints (the graphs only call it with ``joint_configs=[]``)."""
+        if joint_configs:
+            raise NotImplementedError("forward_kinematics for given joints is not offered on the real cell")
+        return {"joint_config": self.arm.joints().tolist()}
+
+    def get_ee_pose(self) -> dict[str, Any]:
+        """The twin TCP in the world."""
+        flange = self.arm.world_flange()
+        tcp = flange.copy()
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        return {"pose": se3(tcp)}
+
+    def get_gripper(self) -> dict[str, Any]:
+        """Measured AG95 opening, 1 open and 0 shut (the twin's ``position``)."""
+        return {"position": float(self.arm.opening())}
+
+    # --- moving ---------------------------------------------------------------
+
+    def execute_trajectory(self, trajectory: dict) -> dict[str, Any]:
+        """Check, show, and on approval stream one joint path (waypoints ``CONTROL_DT_S`` apart).
+
+        Raises:
+            RuntimeError: The guard refused the path.
+            Stopped: The operator declined or stopped it.
+        """
+        path = np.asarray([w["positions"] for w in trajectory["waypoints"]], dtype=float)
+        q_now = self.arm.joints()
+        dt = CONTROL_DT_S / self.speed_scale
+        problems = self.guard.problems(path, q_now, dt)
+        if problems:
+            raise RuntimeError("path refused: " + "; ".join(problems))
+        start = self.guard.chain(q_now)[-1]
+        end = self.guard.chain(path[-1])[-1]
+        travel = np.degrees(np.max(np.abs(path - q_now), axis=0))
+        text = (
+            f"line {1000 * np.linalg.norm(end - start):.0f} mm in {len(path) * dt:.1f} s, "
+            f"TCP {np.round(start, 3).tolist()} -> {np.round(end, 3).tolist()} (world), "
+            f"largest joint change {travel.max():.1f} deg (J{int(travel.argmax()) + 1})"
+        )
+        if not self.operator.confirm(text):
+            raise Stopped("operator declined the motion")
+        self.arm.follow(path, dt, self.operator.stopped)
+        return {}
+
+    def set_grip(
+        self,
+        fraction_closed: float | None = None,
+        width_m: float | None = None,
+        ramp_steps: int = 0,
+        settle_steps: int = 0,
+    ) -> dict[str, Any]:
+        """Drive the AG95. ``fraction_closed`` 0 is open, 1 shut; ``width_m`` is the jaw distance."""
+        if fraction_closed is not None and width_m is None:
+            opening = 1.0 - float(fraction_closed)
+        elif width_m is not None and fraction_closed is None:
+            opening = float(width_m) / JAW_STROKE_M
+        else:
+            raise ValueError("give exactly one of fraction_closed and width_m")
+        opening = float(np.clip(opening, 0.0, 1.0))
+        wait = max(GRIPPER_SETTLE_S, (ramp_steps + settle_steps) * CONTROL_DT_S)
+        print(f"    gripper -> opening {opening:.2f} ({1000 * opening * JAW_STROKE_M:.0f} mm)", flush=True)
+        self.arm.set_opening(opening, wait)
+        return {"opening": opening}
+
+
+# --- arms ---------------------------------------------------------------------
+
+
+class DryArm:
+    """A virtual arm on the package's kinematics: paths jump to their end, the gripper does as told.
+
+    A closed gripper reports a held carton, so ``check_grip`` passes and the dry run goes on to the insert.
+    """
+
+    def __init__(self, kin: Any, q0: np.ndarray, opening: float = 0.66) -> None:
+        self.kin = kin
+        self.q = np.asarray(q0, dtype=float).copy()
+        self.commanded = opening
+
+    def joints(self) -> np.ndarray:
+        return self.q.copy()
+
+    def world_flange(self) -> np.ndarray:
+        p, r = self.kin.tcp(self.q)
+        out = np.eye(4)
+        out[:3, :3] = r.as_matrix()
+        out[:3, 3] = p - r.apply([0.0, 0.0, TCP_OFFSET_M])
+        return out
+
+    def follow(self, path: np.ndarray, dt: float, should_stop: Callable[[], bool]) -> None:
+        del dt, should_stop
+        self.q = np.asarray(path[-1], dtype=float).copy()
+
+    def opening(self) -> float:
+        return max(self.commanded, CARTON_THICKNESS_M / JAW_STROKE_M) if self.commanded < 0.2 else self.commanded
+
+    def set_opening(self, opening: float, wait_s: float) -> None:
+        del wait_s
+        self.commanded = opening
+
+
+class LiveArm:
+    """The Kassow (``joint_vel`` controller) and the AG95 of a started environment.
+
+    Args:
+        env: Started environment whose arm runs the ``joint_vel`` controller.
+        frames: Twin world and Kassow base.
+    """
+
+    def __init__(self, env, frames: Frames) -> None:
+        name = getattr(getattr(env.robot.arm, "robot_controller", None), "name", "")
+        if name and name != "JOINT_VEL":
+            raise RuntimeError(f"the arm runs {name}; paths need the joint_vel controller")
+        self.env = env
+        self.frames = frames
+
+    def _state(self) -> dict:
+        state = self.env.robot.arm.get_state()
+        alarm = int(state.get("alarm_code", 0) or 0)
+        if alarm:
+            raise RuntimeError(f"KORD alarm 0x{alarm:08x}")
+        return state
+
+    def joints(self) -> np.ndarray:
+        return np.asarray(self._state()["joint_q"], dtype=float)
+
+    def world_flange(self) -> np.ndarray:
+        return self.frames.world_from_flange(np.asarray(self._state()["eef_pose"], dtype=float))
+
+    def follow(self, path: np.ndarray, dt: float, should_stop: Callable[[], bool]) -> None:
+        """Stream ``path`` through the joint velocity servo and wait until the arm stands on its end."""
+        from rio_hw import time
+
+        from rio.policies.rollout.joint_servo import JointVelocityServo
+
+        arm = self.env.robot.arm
+        servo = JointVelocityServo(MAX_JOINT_SPEED)
+        q_start = self.joints()
+        path = np.vstack([q_start, path])
+        last = len(path) - 1
+        t0 = time.now()
+        try:
+            while True:
+                now = time.now()
+                k = (now - t0) / dt
+                i = min(int(k), last)
+                target = path[i] if i == last else path[i] + (k - i) * (path[i + 1] - path[i])
+                q = self.joints()
+                lag = float(np.max(np.abs(target - q)))
+                if lag > MAX_TRACKING_RAD:
+                    raise RuntimeError(f"the arm lags {np.degrees(lag):.1f} deg behind the path")
+                if should_stop():
+                    raise Stopped("operator stopped the motion")
+                if k >= last:
+                    if float(np.max(np.abs(path[-1] - q))) < SETTLE_RAD:
+                        break
+                    if (k - last) * dt > SETTLE_TIMEOUT_S:
+                        raise RuntimeError(f"did not settle on the path's end ({np.degrees(lag):.2f} deg off)")
+                arm.speedJ(servo.velocity(target, q, now).tolist(), now + TICK_S)
+                time.sleep(max(0.0, TICK_S - (time.now() - now)))
+        finally:
+            for _ in range(5):  # the slew limiter brings qd to zero
+                arm.speedJ([0.0] * 7, time.now() + TICK_S)
+                time.sleep(TICK_S)
+        logger.info("path done, {} waypoints", last)
+
+    def opening(self) -> float:
+        state = self.env.robot.gripper.get_state()
+        return float(np.asarray(state["gripper_position"]).reshape(-1)[0])
+
+    def set_opening(self, opening: float, wait_s: float) -> None:
+        from rio_hw import time
+
+        self.env.robot.move_gripper(float(opening), time.now() + 0.2)
+        time.sleep(wait_s)
+
+
+def world_point(frames: Frames, cal: CameraCalibration) -> np.ndarray:
+    """A fixed camera's centre in the world."""
+    assert cal.base_from_camera is not None
+    return frames.to_world(cal.base_from_camera)[:3, 3]
+
+
+def pose_text(pose: dict) -> str:
+    """``x, y, z`` and roll/pitch/yaw of a GaP ``Se3`` dict, for the log."""
+    m = from_se3(pose)
+    rpy = Rotation.from_matrix(m[:3, :3]).as_euler("xyz", degrees=True)
+    return f"xyz={np.round(m[:3, 3], 3).tolist()} rpy={np.round(rpy, 1).tolist()}"
+
+
+def save_frames(folder: Path, observation: dict) -> None:
+    """Write each camera of an observation as ``<role>.png`` (for the log)."""
+    from PIL import Image
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for cam in observation["cameras"]:
+        Image.fromarray(np.asarray(cam["rgb"], dtype=np.uint8)).save(folder / f"{cam['name']}.png")
