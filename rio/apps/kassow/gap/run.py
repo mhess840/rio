@@ -231,9 +231,10 @@ def event_logger(log_dir: Path) -> Callable[[dict], None]:
 @contextmanager
 def cameras(roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], mw: str) -> Generator:
     """Start the RealSense nodes of ``roles``; yield ``photo(role)`` (fresh RGB, or None for a role not started)."""
+    from rio_hw import time
     from rio_hw.middleware import ServerManager
 
-    from rio.apps.kassow.jev_ask import fresh_frame
+    from rio.apps.kassow.jev_ask import CAMERA_WARMUP_S, fresh_frame
     from rio.cfg import Camera
     from rio.envs.factory import make_cameras
 
@@ -255,8 +256,10 @@ def cameras(roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], 
     with ExitStack() as stack:
         stack.enter_context(ServerManager(mw, list(servers.values())))
         live = {role: stack.enter_context(clients[role]()) for role in roles}
-        for role, cam in live.items():
+        for cam in live.values():
             fresh_frame(cam, max_age_s=1.0)
+        time.sleep(CAMERA_WARMUP_S)  # auto exposure settles after the first frames (jev_ask does the same)
+        for role in live:
             logger.info("{} camera {} ready", role, calibrations[role].serial)
 
         def photo(role: str) -> np.ndarray | None:
