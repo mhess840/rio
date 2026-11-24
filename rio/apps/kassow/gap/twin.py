@@ -57,6 +57,10 @@ _TRAY_WALLS = (
 _CRATE_ORIGIN = (-0.1968, -0.23, 0.010)
 """The crate frame's origin: centre of its front bottom edge (the frame's y = 0 is the front wall's outside)."""
 _CRATE_HALF_X = 0.29845
+CRATE_SUPPORT_M = 0.105
+"""Height of the support under the crate's back edge, measured 2026-11-24 (``scene.json`` says 4.5 in)."""
+CRATE_DEPTH_M = 0.3715
+"""The crate's depth (14 5/8 in, tape measure): the slanted side from the table to the support."""
 _CRATE_TILT_DEG = 17.1
 
 # How the carton rests in the tray (``gap/kassow_task.py``).
@@ -184,11 +188,12 @@ class FixtureShift:
     ``scene.py`` registered the crate and tray to the recorded grasp and release poses. The cell's
     own tape measures (``scene.json`` ``objects``, 2026-11-23, checked against depth within about
     1 in) put the crate 0.116 m and the tray 0.055 m further from the robot; the camera images of
-    2026-11-24 agree with the tape measures.
+    2026-11-24 agree with the tape measures. The crate's tilt follows from its 10.5 cm support: 16.4 deg.
     """
 
     crate: tuple[float, float] = (0.0, 0.0)
     tray: tuple[float, float] = (0.0, 0.0)
+    crate_tilt_deg: float = _CRATE_TILT_DEG
 
     @classmethod
     def measured(cls, scene: dict) -> FixtureShift:
@@ -202,7 +207,11 @@ class FixtureShift:
 
         crate = corner("crate") - [_CRATE_ORIGIN[0] - _CRATE_HALF_X, _CRATE_ORIGIN[1]]
         tray = corner("pickup_tray") - [_TRAY_X - _TRAY_HALF[0], _TRAY_Y - _TRAY_HALF[1]]
-        return cls(crate=(float(crate[0]), float(crate[1])), tray=(float(tray[0]), float(tray[1])))
+        return cls(
+            crate=(float(crate[0]), float(crate[1])),
+            tray=(float(tray[0]), float(tray[1])),
+            crate_tilt_deg=float(np.degrees(np.arcsin(CRATE_SUPPORT_M / CRATE_DEPTH_M))),
+        )
 
 
 def kassow_task_module(folder: Path, shift: FixtureShift | None = None) -> types.ModuleType:
@@ -232,7 +241,7 @@ def kassow_task_module(folder: Path, shift: FixtureShift | None = None) -> types
     twin = types.SimpleNamespace(
         height=height,
         crate_origin=np.array(_CRATE_ORIGIN) + np.array([*shift.crate, 0.0]),
-        crate_rotation=Rotation.from_euler("x", _CRATE_TILT_DEG, degrees=True),
+        crate_rotation=Rotation.from_euler("x", shift.crate_tilt_deg, degrees=True),
         START_TILT_DEG=START_TILT_DEG,
         scene=types.SimpleNamespace(_specs=[StaticSpec(n, h, a) for n, h, a in _TRAY_WALLS]),
     )

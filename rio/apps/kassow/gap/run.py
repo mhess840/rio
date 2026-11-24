@@ -130,9 +130,10 @@ def setup(args: Args) -> Setup:
     scene = scene_data(folder)
     shift = FixtureShift.measured(scene) if args.fixtures == "measured" else FixtureShift()
     logger.info(
-        "fixtures: {} (crate {} m, tray {} m from scene.py)",
+        "fixtures: {} (crate {} m tilt {:.1f} deg, tray {} m from scene.py)",
         args.fixtures,
         np.round(shift.crate, 4).tolist(),
+        shift.crate_tilt_deg,
         np.round(shift.tray, 4).tolist(),
     )
     install_shims(kassow_task_module(folder, shift))

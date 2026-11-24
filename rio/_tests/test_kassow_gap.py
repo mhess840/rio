@@ -207,3 +207,4 @@ def test_fixture_shift_from_tape_measures():
     shift = FixtureShift.measured(scene)
     assert shift.crate == pytest.approx((0.0, 0.1157), abs=5e-4)
     assert shift.tray == pytest.approx((0.003, 0.0551), abs=5e-4)
+    assert shift.crate_tilt_deg == pytest.approx(16.4, abs=0.05)
