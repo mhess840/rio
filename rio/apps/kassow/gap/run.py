@@ -355,12 +355,12 @@ def command_check(args: Args) -> bool:
 
 def command_aim(args: Args) -> bool:
     """Live jev view with the twin's target view over it, until ``q`` in the window or Ctrl-C."""
+    from .aim import aim
+
+    s = setup(args)  # puts the package's calib and vision on the path
     import calib  # ty: ignore[unresolved-import]
     import vision  # ty: ignore[unresolved-import]
 
-    from .aim import aim
-
-    s = setup(args)
     outlines = []
     for strip in (0, 1):
         hinge, rot = vision.wall_pose(calib.CRATE_P, calib.CRATE_R, strip)
