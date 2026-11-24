@@ -192,3 +192,18 @@ def test_corrected_model_lands_on_the_controller_tcp():
     p, r = kin.tcp(q)
     assert np.allclose(p, kin.model_tcp(q)[0] + kin.offset_p)
     assert np.isclose(np.degrees(r.magnitude()), 1.0)
+
+
+def test_fixture_shift_from_tape_measures():
+    from rio.apps.kassow.gap.twin import FixtureShift
+
+    scene = {
+        "table": {"size_in": [44.0, 48.0]},
+        "objects": [
+            {"name": "crate", "table_in": {"x_from": 2.5, "y_from": 19.5}},
+            {"name": "pickup_tray", "table_in": {"x_from": 29.5, "y_from": 21.5}},
+        ],
+    }
+    shift = FixtureShift.measured(scene)
+    assert shift.crate == pytest.approx((0.0, 0.1157), abs=5e-4)
+    assert shift.tray == pytest.approx((0.003, 0.0551), abs=5e-4)

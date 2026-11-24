@@ -46,6 +46,7 @@ START_TILT_DEG = 23.0
 
 # The tray (``scene.py``): centre in the work-surface frame and its wall slabs as (name, half extents, centre).
 _TRAY_X, _TRAY_Y = 0.298, 0.058
+_TRAY_HALF = (0.1105, 0.17655)  # the tray floor slab: the tray's outline
 _TRAY_WALLS = (
     *((f"tray_side_{s}", (0.003, 0.17655, 0.045), (_TRAY_X + s * 0.1075, _TRAY_Y, 0.109)) for s in (-1, 1)),
     *((f"tray_end_{s}", (0.1045, 0.007, 0.045), (_TRAY_X, _TRAY_Y + s * 0.16955, 0.109)) for s in (-1, 1)),
@@ -54,6 +55,8 @@ _TRAY_WALLS = (
 
 # The crate (``scene.py``): origin in the work-surface frame and its tilt about x.
 _CRATE_ORIGIN = (-0.1968, -0.23, 0.010)
+"""The crate frame's origin: centre of its front bottom edge (the frame's y = 0 is the front wall's outside)."""
+_CRATE_HALF_X = 0.29845
 _CRATE_TILT_DEG = 17.1
 
 # How the carton rests in the tray (``gap/kassow_task.py``).
@@ -174,24 +177,61 @@ def carton_xform(tilt_deg: float, yaw_deg: float = _CARTON_YAW_DEG, dx: float = 
     return (*center.tolist(), *rot.as_quat().tolist())
 
 
-def kassow_task_module(folder: Path) -> types.ModuleType:
+@dataclass(frozen=True)
+class FixtureShift:
+    """How far the real crate and tray stand from where ``scene.py`` puts them (work-surface frame, m).
+
+    ``scene.py`` registered the crate and tray to the recorded grasp and release poses. The cell's
+    own tape measures (``scene.json`` ``objects``, 2026-11-23, checked against depth within about
+    1 in) put the crate 0.116 m and the tray 0.055 m further from the robot; the camera images of
+    2026-11-24 agree with the tape measures.
+    """
+
+    crate: tuple[float, float] = (0.0, 0.0)
+    tray: tuple[float, float] = (0.0, 0.0)
+
+    @classmethod
+    def measured(cls, scene: dict) -> FixtureShift:
+        """Shift from ``scene.py`` to the tape-measured front-left corners of crate and tray."""
+        half_x, half_y = (0.5 * v for v in scene["table"]["size_in"])
+        objects = {o["name"]: o["table_in"] for o in scene["objects"]}
+
+        def corner(name: str) -> np.ndarray:
+            box = objects[name]
+            return np.array([box["x_from"] - half_x, box["y_from"] - half_y]) * 0.0254
+
+        crate = corner("crate") - [_CRATE_ORIGIN[0] - _CRATE_HALF_X, _CRATE_ORIGIN[1]]
+        tray = corner("pickup_tray") - [_TRAY_X - _TRAY_HALF[0], _TRAY_Y - _TRAY_HALF[1]]
+        return cls(crate=(float(crate[0]), float(crate[1])), tray=(float(tray[0]), float(tray[1])))
+
+
+def kassow_task_module(folder: Path, shift: FixtureShift | None = None) -> types.ModuleType:
     """A stand-in for the package's ``kassow_task`` with what ``gap/calib.py`` reads from it.
 
     ``calib`` uses ``twin.height``, ``twin.crate_origin``, ``twin.crate_rotation``,
     ``twin.START_TILT_DEG``, ``twin.scene._specs`` (the tray walls, as ``StaticSpec``
     objects with ``name``, ``xform`` and ``shape.half_extents``) and ``carton_xform``.
+
+    Args:
+        folder: The package's twin folder.
+        shift: Where the real crate and tray stand relative to ``scene.py``; None keeps ``scene.py``.
     """
+    shift = shift or FixtureShift()
+    tray_dx, tray_dy = shift.tray
 
     class StaticSpec:  # calib.tray_walls() selects specs by this class name
         def __init__(self, name: str, half: tuple, at: tuple) -> None:
             self.name = name
-            self.xform = (*at, 0.0, 0.0, 0.0, 1.0)
+            self.xform = (at[0] + tray_dx, at[1] + tray_dy, at[2], 0.0, 0.0, 0.0, 1.0)
             self.shape = types.SimpleNamespace(half_extents=half)
+
+    def shifted_carton(tilt_deg: float, yaw_deg: float = _CARTON_YAW_DEG, dx: float = 0.0, dy: float = 0.0) -> tuple:
+        return carton_xform(tilt_deg, yaw_deg, dx + tray_dx, dy + tray_dy)
 
     height = float(scene_data(folder)["table"]["height_above_floor_m"])
     twin = types.SimpleNamespace(
         height=height,
-        crate_origin=np.array(_CRATE_ORIGIN),
+        crate_origin=np.array(_CRATE_ORIGIN) + np.array([*shift.crate, 0.0]),
         crate_rotation=Rotation.from_euler("x", _CRATE_TILT_DEG, degrees=True),
         START_TILT_DEG=START_TILT_DEG,
         scene=types.SimpleNamespace(_specs=[StaticSpec(n, h, a) for n, h, a in _TRAY_WALLS]),
@@ -199,6 +239,6 @@ def kassow_task_module(folder: Path) -> types.ModuleType:
     module = types.ModuleType("kassow_task")
     module.__doc__ = "rio.apps.kassow.gap.twin: the GaP twin's fixed geometry for the real cell"
     module.twin = twin  # ty: ignore[unresolved-attribute]
-    module.carton_xform = carton_xform  # ty: ignore[unresolved-attribute]
+    module.carton_xform = shifted_carton  # ty: ignore[unresolved-attribute]
     module.SPACE = 1  # ty: ignore[unresolved-attribute]
     return module

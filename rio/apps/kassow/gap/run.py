@@ -57,7 +57,7 @@ from .cell import (
     pose_text,
     world_point,
 )
-from .twin import Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
+from .twin import FixtureShift, Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
 from .workflow import Result, Runner, install_shims
 
 ROLES = ("wrist", "overview", "jev")
@@ -90,6 +90,8 @@ class Args:
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
     home_joint_speed: float = 0.15
     """Fastest joint speed of the start moveJ, rad/s."""
+    fixtures: Literal["measured", "twin"] = "measured"
+    """Crate and tray where the cell's tape measures put them (``scene.json``), or where ``scene.py`` does."""
     mw: str = "Thread"
 
 
@@ -121,13 +123,20 @@ def setup(args: Args) -> Setup:
     os.environ["KASSOW_TWIN"] = str(folder)
     os.environ["KASSOW_PERCEPTION_DIR"] = str(log_dir / "perception")
     _sam_key()
-    install_shims(kassow_task_module(folder))
+    scene = scene_data(folder)
+    shift = FixtureShift.measured(scene) if args.fixtures == "measured" else FixtureShift()
+    logger.info(
+        "fixtures: {} (crate {} m, tray {} m from scene.py)",
+        args.fixtures,
+        np.round(shift.crate, 4).tolist(),
+        np.round(shift.tray, 4).tolist(),
+    )
+    install_shims(kassow_task_module(folder, shift))
     sys.path.insert(0, str(folder / "gap"))  # calib, vision, sam31, as perception.py does
     sys.path.insert(0, str(graph_dir / "scripts"))  # the scripts do the same; one shared ``kin`` module
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
-    scene = scene_data(folder)
     frames = Frames.from_scene(scene)
     calibrations = _calibrations(scene)
     start_q = _demo_start(folder)
