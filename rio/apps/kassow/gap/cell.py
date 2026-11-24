@@ -62,6 +62,38 @@ CARTON_THICKNESS_M = 0.024
 """What a dry run pretends the closed jaws stopped on."""
 GRIPPER_SETTLE_S = 1.5
 """AG95 feedback arrives at about 2 Hz; wait for a fresh reading."""
+MAX_MODEL_OFFSET_M = 0.010
+MAX_MODEL_OFFSET_DEG = 3.0
+"""Largest gap between the package's arm model and the controller's TCP that the correction may take up.
+Measured 2026-11-24 at the demo start: 4.0 mm and 0.85 deg."""
+
+
+def corrected_kin_class(base: Any) -> Any:
+    """``scripts/kin.py``'s ``Kassow`` with its TCP moved onto the controller's.
+
+    The package's model (identical to rio's URDF) and the Kassow controller disagree by a few
+    millimetres. ``move_line.py`` plans from ``kin.tcp`` and refuses a line when that is more than
+    2 mm from ``robot.get_ee_pose``. :meth:`CellTools.forward_kinematics` measures the gap at the
+    start of every line and stores it here, so the line, and the IK along it, are in the
+    controller's frame and the real TCP runs straight onto the target.
+    """
+
+    class CorrectedKassow(base):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.offset_p = np.zeros(3)
+            self.offset_r = Rotation.identity()
+
+        def model_tcp(self, q):
+            """The package model's TCP, uncorrected."""
+            return base.tcp(self, q)
+
+        def tcp(self, q):
+            p, r = base.tcp(self, q)
+            return p + self.offset_p, Rotation.from_matrix(self.offset_r.as_matrix() @ r.as_matrix())
+
+    CorrectedKassow.__name__ = CorrectedKassow.__qualname__ = base.__name__
+    return CorrectedKassow
 
 
 class Arm(Protocol):
@@ -249,10 +281,32 @@ class CellTools:
         return {"cameras": cameras}
 
     def forward_kinematics(self, joint_configs: list | None = None) -> dict[str, Any]:
-        """The measured joints (the graphs only call it with ``joint_configs=[]``)."""
+        """The measured joints (the graphs only call it with ``joint_configs=[]``); re-measures the model offset."""
         if joint_configs:
             raise NotImplementedError("forward_kinematics for given joints is not offered on the real cell")
-        return {"joint_config": self.arm.joints().tolist()}
+        q = self.arm.joints()
+        self.sync_model(q)
+        return {"joint_config": q.tolist()}
+
+    def sync_model(self, q: np.ndarray) -> None:
+        """Store the gap between the package's arm model and the controller's TCP at ``q`` in the model.
+
+        Raises:
+            RuntimeError: The gap is larger than the correction may take up.
+        """
+        kin = self.guard.kin
+        if not hasattr(kin, "model_tcp"):
+            return
+        flange = self.arm.world_flange()
+        p_real = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        p_model, r_model = kin.model_tcp(q)
+        offset_p = p_real - p_model
+        offset_r = Rotation.from_matrix(flange[:3, :3] @ r_model.as_matrix().T)
+        mm, deg = 1000 * float(np.linalg.norm(offset_p)), float(np.degrees(offset_r.magnitude()))
+        if mm > 1000 * MAX_MODEL_OFFSET_M or deg > MAX_MODEL_OFFSET_DEG:
+            raise RuntimeError(f"arm model and controller disagree by {mm:.1f} mm / {deg:.2f} deg")
+        kin.offset_p, kin.offset_r = offset_p, offset_r
+        logger.info("model offset {:.1f} mm / {:.2f} deg", mm, deg)
 
     def get_ee_pose(self) -> dict[str, Any]:
         """The twin TCP in the world."""
@@ -416,8 +470,21 @@ class LiveArm:
         logger.info("path done, {} waypoints", last)
 
     def opening(self) -> float:
-        state = self.env.robot.gripper.get_state()
-        return float(np.asarray(state["gripper_position"]).reshape(-1)[0])
+        """Measured AG95 opening; waits for the first feedback (about 2 Hz) after a start.
+
+        Raises:
+            RuntimeError: No gripper feedback within 3 s.
+        """
+        from rio_hw import time
+
+        deadline = time.now() + 3.0
+        while True:
+            state = self.env.robot.gripper.get_state()
+            if isinstance(state, dict) and "gripper_position" in state:
+                return float(np.asarray(state["gripper_position"]).reshape(-1)[0])
+            if time.now() > deadline:
+                raise RuntimeError("no AG95 feedback")
+            time.sleep(0.1)
 
     def set_opening(self, opening: float, wait_s: float) -> None:
         from rio_hw import time

@@ -46,7 +46,17 @@ from loguru import logger
 from rio.apps.kassow.camera_calibration import CameraCalibration, load_camera_calibrations
 from rio.apps.kassow.experiments import experiments_root
 
-from .cell import CAMERA_CLEARANCE_M, FLOOR_CLEARANCE_M, CellTools, DryArm, Guard, Operator, pose_text, world_point
+from .cell import (
+    CAMERA_CLEARANCE_M,
+    FLOOR_CLEARANCE_M,
+    CellTools,
+    DryArm,
+    Guard,
+    Operator,
+    corrected_kin_class,
+    pose_text,
+    world_point,
+)
 from .twin import Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
 from .workflow import Result, Runner, install_shims
 
@@ -115,6 +125,7 @@ def setup(args: Args) -> Setup:
     sys.path.insert(0, str(folder / "gap"))  # calib, vision, sam31, as perception.py does
     sys.path.insert(0, str(graph_dir / "scripts"))  # the scripts do the same; one shared ``kin`` module
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
+    kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
     scene = scene_data(folder)
     frames = Frames.from_scene(scene)

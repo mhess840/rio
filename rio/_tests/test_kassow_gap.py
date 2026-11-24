@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from rio.apps.kassow.gap.cell import CellTools, DryArm, Guard, Operator
+from rio.apps.kassow.gap.cell import CellTools, DryArm, Guard, Operator, corrected_kin_class
 from rio.apps.kassow.gap.twin import TCP_OFFSET_M, Frames, carton_xform, from_se3, se3
 from rio.apps.kassow.gap.workflow import Runner, Stopped, install_shims, resolve
 
@@ -178,3 +178,17 @@ def test_aim_finds_the_missing_tilt_and_names_it():
     assert np.allclose(np.degrees(rv), [-10.0, 0.0, 0.0], atol=0.05)
     assert advice(rv)[0].startswith("nach UNTEN neigen: 10.0")
     assert advice(np.zeros(3)) == ["PASST (alle Winkel < 1 deg)"]
+
+
+def test_corrected_model_lands_on_the_controller_tcp():
+    class Model:
+        def tcp(self, q):
+            return np.array([float(np.sum(q)), 0.0, 0.5]), Rotation.identity()
+
+    kin = corrected_kin_class(Model)()
+    q = np.full(7, 0.1)
+    kin.offset_p = np.array([0.003, -0.002, 0.001])
+    kin.offset_r = Rotation.from_euler("z", 1.0, degrees=True)
+    p, r = kin.tcp(q)
+    assert np.allclose(p, kin.model_tcp(q)[0] + kin.offset_p)
+    assert np.isclose(np.degrees(r.magnitude()), 1.0)
