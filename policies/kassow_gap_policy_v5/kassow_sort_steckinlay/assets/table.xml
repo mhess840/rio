@@ -1,0 +1,4 @@
+<mujoco><asset><texture name="grid" type="2d" file="breadboard.png"/>
+<material name="metal" texture="grid"/></asset><worldbody>
+<geom name="breadboard" type="box" size=".5588 .6096 .025" pos="0 0 -.025" material="metal" friction=".65 .005 .001"/>
+</worldbody></mujoco>

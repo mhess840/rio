@@ -1,0 +1,706 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot features="TIO" mechanical-revision="1" model="a1018" model-revision="170524-0" name="kassow_kr1018_ag95">
+  <mujoco>
+    <compiler strippath="false" discardvisual="false" balanceinertia="true" />
+  </mujoco>
+  <material name="kassow_5">
+    <color rgba="0.527 0.527 0.527 1" />
+  </material>
+  <material name="kassow_4">
+    <color rgba="0.807 0.165 0.002 1" />
+  </material>
+  <material name="kassow_3">
+    <color rgba="0.051 0.051 0.051 1" />
+  </material>
+  <material name="kassow_2">
+    <color rgba="1 1 0 1" />
+  </material>
+  <material name="kassow_1">
+    <color rgba="0.216 0.216 0.216 1" />
+  </material>
+  <material name="kassow_0">
+    <color rgba="1 1 0.527 1" />
+  </material>
+  <ruid>0</ruid>
+  <link name="base">
+    <inertial>
+      <origin xyz="0 0 0.1365" rpy="0 0 0" />
+      <mass value="8.2" />
+      <inertia ixx="0.0456509" ixy="5.18535e-06" ixz="-0.00314647" iyy="0.0584657" iyz="1.64789e-06" izz="0.0377984" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/base_kassow_0.stl" />
+      </geometry>
+      <material name="kassow_0" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/base_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/base_kassow_2.stl" />
+      </geometry>
+      <material name="kassow_2" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/base_kassow_3.stl" />
+      </geometry>
+      <material name="kassow_3" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/base_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link1">
+    <inertial>
+      <origin xyz="0.062 0 0.3221" rpy="0 0 0" />
+      <mass value="10.2" />
+      <inertia ixx="0.043377" ixy="0.00128536" ixz="-0.0104777" iyy="0.0519317" iyz="0.00224448" izz="0.0348179" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link1_kassow_4.stl" />
+      </geometry>
+      <material name="kassow_4" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link1_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/link1_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="linkJ2">
+    <inertial>
+      <origin xyz="-0.062 0.1052 0.310426" rpy="0 0 0" />
+      <mass value="6" />
+      <inertia ixx="0.111955" ixy="0.000432865" ixz="0.0148631" iyy="0.117938" iyz="-0.00146469" izz="0.0188578" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ2_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ2_kassow_3.stl" />
+      </geometry>
+      <material name="kassow_3" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ2_kassow_4.stl" />
+      </geometry>
+      <material name="kassow_4" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/linkJ2_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link2">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.001" />
+      <inertia ixx="1e-06" ixy="0" ixz="0" iyy="1e-06" iyz="0" izz="1e-06" />
+    </inertial>
+  </link>
+  <link name="link3">
+    <inertial>
+      <origin xyz="0.05 0 0.1829" rpy="0 0 0" />
+      <mass value="5.78" />
+      <inertia ixx="0.0159967" ixy="-0.000466673" ixz="-0.00388442" iyy="0.0191879" iyz="-0.000823699" izz="0.0128486" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link3_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link3_kassow_4.stl" />
+      </geometry>
+      <material name="kassow_4" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/link3_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="linkJ4">
+    <inertial>
+      <origin xyz="-0.05 -0.0857 0.317133" rpy="0 0 0" />
+      <mass value="2.25" />
+      <inertia ixx="0.0395407" ixy="-0.000124686" ixz="0.00419501" iyy="0.040998" iyz="0.000463929" izz="0.00438166" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ4_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ4_kassow_3.stl" />
+      </geometry>
+      <material name="kassow_3" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ4_kassow_4.stl" />
+      </geometry>
+      <material name="kassow_4" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/linkJ4_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link4">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.001" />
+      <inertia ixx="1e-06" ixy="0" ixz="0" iyy="1e-06" iyz="0" izz="1e-06" />
+    </inertial>
+  </link>
+  <link name="link5">
+    <inertial>
+      <origin xyz="0 0 0.1011" rpy="0 0 0" />
+      <mass value="1.7" />
+      <inertia ixx="0.00387562" ixy="1.21065e-07" ixz="-3.01522e-07" iyy="0.00185389" iyz="6.49743e-05" izz="0.00381358" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link5_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/link5_kassow_3.stl" />
+      </geometry>
+      <material name="kassow_3" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/link5_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="linkJ6">
+    <inertial>
+      <origin xyz="0 0.111 0" rpy="0 0 0" />
+      <mass value="1.76" />
+      <inertia ixx="0.00370575" ixy="3.87061e-07" ixz="-4.72174e-07" iyy="0.00363855" iyz="7.73486e-05" izz="0.00192485" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ6_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/linkJ6_kassow_3.stl" />
+      </geometry>
+      <material name="kassow_3" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/linkJ6_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link6">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.001" />
+      <inertia ixx="1e-06" ixy="0" ixz="0" iyy="1e-06" iyz="0" izz="1e-06" />
+    </inertial>
+  </link>
+  <link name="end_effector">
+    <inertial>
+      <origin xyz="0 0 -0.021" rpy="0 0 0" />
+      <mass value="0.33" />
+      <inertia ixx="0.000213063" ixy="4.14351e-06" ixz="-5.51637e-07" iyy="0.000194845" iyz="3.13241e-06" izz="0.00027128" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/end_effector_kassow_1.stl" />
+      </geometry>
+      <material name="kassow_1" />
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/visual/end_effector_kassow_5.stl" />
+      </geometry>
+      <material name="kassow_5" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="kassow_kr1018/meshes/collision/end_effector_hull.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="joint0" type="revolute">
+    <parent link="base" />
+    <child link="link1" />
+    <origin rpy="0 0 0" xyz="0 0 0.03493" />
+    <axis xyz="0 0 1" />
+    <dynamics damping="1.0" />
+    <limit effort="500" lower="-6.283185307179586" upper="6.283185307179586" velocity="2.8361600344907854" />
+  </joint>
+  <joint name="joint1" type="revolute">
+    <parent link="link1" />
+    <child link="linkJ2" />
+    <origin rpy="-0.000121023506 -0.00176740623 2.13897699e-07" xyz="0.0617158113 0 0.3215556" />
+    <axis xyz="0 1 0" />
+    <dynamics damping="1.0" />
+    <limit effort="500" lower="-1.2217304763960306" upper="3.141592653589793" velocity="2.8361600344907854" />
+  </joint>
+  <joint name="jointPL2" type="fixed">
+    <parent link="linkJ2" />
+    <child link="link2" />
+    <origin rpy="0.000216605142 1.70880899e-06 -0.00788905081" xyz="-0.0619809212 0.104974318 0" />
+  </joint>
+  <joint name="joint2" type="revolute">
+    <parent link="link2" />
+    <child link="link3" />
+    <origin rpy="0 0 0" xyz="0 0 0.3389208" />
+    <axis xyz="0 0 1" />
+    <dynamics damping="1.0" />
+    <limit effort="204" lower="-6.283185307179586" upper="6.283185307179586" velocity="3.9269908169872414" />
+  </joint>
+  <joint name="joint3" type="revolute">
+    <parent link="link3" />
+    <child link="linkJ4" />
+    <origin rpy="0.000412423164 -0.00108534088 -4.47619747e-07" xyz="0.0497884964 0 0.182648392" />
+    <axis xyz="0 1 0" />
+    <dynamics damping="1.0" />
+    <limit effort="204" lower="-1.2217304763960306" upper="3.141592653589793" velocity="3.9269908169872414" />
+  </joint>
+  <joint name="jointPL4" type="fixed">
+    <parent link="linkJ4" />
+    <child link="link4" />
+    <origin rpy="-0.000107347965 4.64182834e-07 0.0043240953" xyz="-0.0499768942 -0.0855567496 0" />
+  </joint>
+  <joint name="joint4" type="revolute">
+    <parent link="link4" />
+    <child link="link5" />
+    <origin rpy="0 0 0" xyz="0 0 0.3756472" />
+    <axis xyz="0 0 1" />
+    <dynamics damping="1.0" />
+    <limit effort="80" lower="-6.283185307179586" upper="6.283185307179586" velocity="3.9269908169872414" />
+  </joint>
+  <joint name="joint5" type="revolute">
+    <parent link="link5" />
+    <child link="linkJ6" />
+    <origin rpy="-0.000467270613 0.00827190562 -3.86521869e-06" xyz="-6.41940795e-05 0 0.101264011" />
+    <axis xyz="0 1 0" />
+    <dynamics damping="1.0" />
+    <limit effort="80" lower="-6.283185307179586" upper="6.283185307179586" velocity="3.9269908169872414" />
+  </joint>
+  <joint name="jointPL6" type="fixed">
+    <parent link="linkJ6" />
+    <child link="link6" />
+    <origin rpy="0.000713368878 0 0" xyz="2.37458423e-05 0.110834985 0" />
+  </joint>
+  <joint name="joint6" type="revolute">
+    <parent link="link6" />
+    <child link="end_effector" />
+    <origin rpy="0 0 0" xyz="0 0 0.107784" />
+    <axis xyz="0 0 1" />
+    <dynamics damping="1.0" />
+    <limit effort="80" lower="-6.283185307179586" upper="6.283185307179586" velocity="3.9269908169872414" />
+  </joint>
+  <link name="ag95_base_link">
+    <inertial>
+      <origin rpy="0 0 0" xyz="7.892486664218268e-13 9.73814800116557e-05 0.0030311891257515876" />
+      <mass value="0.05335674905975589" />
+      <inertia ixx="1.1649107960000001e-05" ixy="0.0" ixz="-0.0" iyy="3.5238551579e-05" iyz="0.0" izz="4.6013976442e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/base_link.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/base_link.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="ag95_body">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.040363309423792425 0.014263796342398428 0.04377145101823153" />
+      <mass value="0.7808032509181286" />
+      <inertia ixx="0.001123265235043" ixy="-8.736830970000001e-07" ixz="-2.621049291e-06" iyy="0.001299749220637" iyz="-5.82455398e-07" izz="0.00045489766583800003" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.0405 0.0143 -0.0147" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/gripper_body.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.0405 0.0143 -0.0147" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/gripper_body.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="ag95_body_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.0405 -0.0143 0.0147" />
+    <parent link="ag95_base_link" />
+    <child link="ag95_body" />
+  </joint>
+  <link name="grasp_link" />
+  <joint name="grasp_joint" type="fixed">
+    <parent link="ag95_base_link" />
+    <child link="grasp_link" />
+    <origin rpy="1.5707963267948966 -1.5707963267948966 0" xyz="0.0 0.0 0.22" />
+  </joint>
+  <link name="left_outer_knuckle">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.027678515816713697 0.008750002359538555 -4.432690447753185e-07" />
+      <mass value="0.0589066057773107" />
+      <inertia ixx="1e-06" ixy="0.0" ixz="-0.0" iyy="1.7e-05" iyz="0.0" izz="1.7e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.036673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.036673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="left_inner_knuckle">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.001773347637755853 0.025399999999162655 0.028950024725163018" />
+      <mass value="0.07116672022913799" />
+      <inertia ixx="3.7e-05" ixy="0.0" ixz="0.0" iyy="1.7e-05" iyz="-0.0" izz="2.1e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.016 0.0254 -0.10586" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.016 0.0254 -0.10586" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="left_finger">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.013763205176003518 0.008750002316393751 0.007315452388518454" />
+      <mass value="0.035304126564626004" />
+      <inertia ixx="2e-06" ixy="0.0" ixz="1e-06" iyy="4e-06" iyz="-0.0" izz="3e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.091673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/finger.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.091673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/finger.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="left_finger_pad">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0022695421476374017 2.3166990085415594e-09 0.00779073905191241" />
+      <mass value="0.047823655444711066" />
+      <inertia ixx="5e-06" ixy="-0.0" ixz="0.0" iyy="4e-06" iyz="0.0" izz="2e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.0705 -0.0 -0.12056" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/finger_pad.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.0705 -0.0 -0.12056" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/finger_pad.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_finger_joint" type="revolute">
+    <origin rpy="0 0.7800050960087859 0" xyz="0.055 0.0 0.0" />
+    <parent link="left_outer_knuckle" />
+    <child link="left_finger" />
+    <axis xyz="0.0 1.0 -0.0" />
+    <limit effort="50.0" lower="-0.01" upper="0.9400000000000001" velocity="2.1" />
+    <mimic joint="left_outer_knuckle_joint" multiplier="1" offset="0" />
+  </joint>
+  <joint name="left_inner_knuckle_joint" type="revolute">
+    <origin rpy="0 0.7907912307861107 0.0" xyz="0.0565 -0.0111 0.09116" />
+    <parent link="ag95_body" />
+    <child link="left_inner_knuckle" />
+    <axis xyz="0.0 -1.0 -0.0" />
+    <limit effort="50.0" lower="-0.01" upper="0.9400000000000001" velocity="2.1" />
+    <mimic joint="left_outer_knuckle_joint" multiplier="1" offset="0" />
+  </joint>
+  <gazebo>
+    <joint name="left_inner_knuckle_to_finger_joint" type="revolute">
+      <pose> -0.020673 0 0.007524 0 0 0</pose>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <use_parent_model_frame>false</use_parent_model_frame>
+      </axis>
+      <parent>left_inner_knuckle</parent>
+      <child>left_finger</child>
+    </joint>
+  </gazebo>
+  <joint name="left_inner_finger_pad_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.021173 0.00875 0.022224" />
+    <parent link="left_finger" />
+    <child link="left_finger_pad" />
+  </joint>
+  <joint name="left_outer_knuckle_joint" type="revolute">
+    <origin rpy="0 -0.7800050960087859 0" xyz="0.077173 0.00555 0.083636" />
+    <parent link="ag95_body" />
+    <child link="left_outer_knuckle" />
+    <axis xyz="-0.0 -1.0 0.0" />
+    <limit effort="50.0" lower="0.0" upper="0.93" velocity="2.1" />
+  </joint>
+  <joint name="right_finger_joint" type="revolute">
+    <origin rpy="0 0.7800050960087859 0" xyz="0.055 0.0 0.0" />
+    <parent link="right_outer_knuckle" />
+    <child link="right_finger" />
+    <axis xyz="0.0 1.0 -0.0" />
+    <limit effort="50.0" lower="-0.01" upper="0.9400000000000001" velocity="2.1" />
+    <mimic joint="left_outer_knuckle_joint" multiplier="1" offset="0" />
+  </joint>
+  <joint name="right_inner_knuckle_joint" type="revolute">
+    <origin rpy="0 0.7907912307861107 -3.141592653589793" xyz="0.0245 0.0397 0.09116" />
+    <parent link="ag95_body" />
+    <child link="right_inner_knuckle" />
+    <axis xyz="0.0 -1.0 -0.0" />
+    <limit effort="50.0" lower="-0.01" upper="0.9400000000000001" velocity="2.1" />
+    <mimic joint="left_outer_knuckle_joint" multiplier="1" offset="0" />
+  </joint>
+  <gazebo>
+    <joint name="right_inner_knuckle_to_finger_joint" type="revolute">
+      <pose> -0.020673 0 0.007524 0 0 0</pose>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <use_parent_model_frame>false</use_parent_model_frame>
+      </axis>
+      <parent>right_inner_knuckle</parent>
+      <child>right_finger</child>
+    </joint>
+  </gazebo>
+  <joint name="right_inner_finger_pad_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.021173 0.00875 0.022224" />
+    <parent link="right_finger" />
+    <child link="right_finger_pad" />
+  </joint>
+  <link name="right_outer_knuckle">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.027678515816713697 0.008750002359538555 -4.432690447753185e-07" />
+      <mass value="0.0589066057773107" />
+      <inertia ixx="1e-06" ixy="0.0" ixz="-0.0" iyy="1.7e-05" iyz="0.0" izz="1.7e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.036673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.036673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="right_inner_knuckle">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.001773347637755853 0.025399999999162655 0.028950024725163018" />
+      <mass value="0.07116672022913799" />
+      <inertia ixx="3.7e-05" ixy="0.0" ixz="0.0" iyy="1.7e-05" iyz="-0.0" izz="2.1e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.016 0.0254 -0.10586" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.016 0.0254 -0.10586" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="right_finger">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.013763205176003518 0.008750002316393751 0.007315452388518454" />
+      <mass value="0.035304126564626004" />
+      <inertia ixx="2e-06" ixy="0.0" ixz="1e-06" iyy="4e-06" iyz="-0.0" izz="3e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.091673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/finger.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.091673 0.00875 -0.098336" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/finger.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="right_finger_pad">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0022695421476374017 2.3166990085415594e-09 0.00779073905191241" />
+      <mass value="0.047823655444711066" />
+      <inertia ixx="5e-06" ixy="-0.0" ixz="0.0" iyy="4e-06" iyz="0.0" izz="2e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.0705 -0.0 -0.12056" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/visual/finger_pad.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.0705 -0.0 -0.12056" />
+      <geometry>
+        <mesh filename="dh_ag95/meshes/collision/finger_pad.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_outer_knuckle_joint" type="revolute">
+    <origin rpy="0 -0.7800050960087859 3.141592653589793" xyz="0.003827000000000011 0.02305 0.083636" />
+    <parent link="ag95_body" />
+    <child link="right_outer_knuckle" />
+    <axis xyz="-0.0 -1.0 0.0" />
+    <limit effort="50.0" lower="-0.01" upper="0.9400000000000001" velocity="2.1" />
+    <mimic joint="left_outer_knuckle_joint" multiplier="1" offset="0" />
+  </joint>
+  <joint name="gripper_base_joint" type="fixed">
+    <parent link="end_effector" />
+    <child link="ag95_base_link" />
+    <origin rpy="0 0 1.5707963267948966" xyz="0 0 0.022" />
+  </joint>
+  <link name="workspace_origin" />
+  <joint name="workspace_origin_joint" type="fixed">
+    <parent link="base" />
+    <child link="workspace_origin" />
+    <origin xyz="-0.377171 -0.125724 -0.021000" rpy="0.000000 0.000000 0.785398" />
+  </joint>
+  <link name="work_surface_center" />
+  <joint name="work_surface_center_joint" type="fixed">
+    <parent link="base" />
+    <child link="work_surface_center" />
+    <origin xyz="-0.413092 0.700460 -0.021000" rpy="0.000000 0.000000 0.785398" />
+  </joint>
+  <link name="overview_camera_optical" />
+  <joint name="overview_camera_optical_joint" type="fixed">
+    <parent link="base" />
+    <child link="overview_camera_optical" />
+    <origin xyz="0.363809 0.554876 0.492367" rpy="-2.070061 0.076592 1.365674" />
+  </joint>
+  <link name="jev_camera_optical" />
+  <joint name="jev_camera_optical_joint" type="fixed">
+    <parent link="base" />
+    <child link="jev_camera_optical" />
+    <origin xyz="-0.425875 0.511430 0.856909" rpy="-2.882126 0.057215 0.777890" />
+  </joint>
+  <link name="wrist_camera_optical" />
+  <joint name="wrist_camera_optical_joint" type="fixed">
+    <parent link="end_effector" />
+    <child link="wrist_camera_optical" />
+    <origin xyz="-0.077999 0.033511 0.027630" rpy="-0.140766 0.003541 -1.553182" />
+  </joint>
+</robot>

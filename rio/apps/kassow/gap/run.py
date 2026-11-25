@@ -3,8 +3,9 @@
 
 """Roll out the GaP package's ``insert_v2`` graph on the real Kassow cell.
 
-The package (``kassow_gap_policy``, 2026-11-25, twin folder ``kassow_sort_steckinlay``)
-lives in ``policies/kassow_gap_policy`` (unchanged); ``--package`` or ``$RIO_GAP_TWIN`` points elsewhere. Its graph and
+The package (``kassow_gap_policy``, 5th version of 2026-11-25, twin folder ``kassow_sort_steckinlay``)
+lives in ``policies/kassow_gap_policy_v5`` (unchanged; v4 next to it); ``--package`` or
+``$RIO_GAP_TWIN`` points elsewhere. Its graph and
 scripts run unchanged; this module provides the ``robot.*`` tools (``cell.py``) and
 the twin geometry (``twin.py``).
 

@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy" / "kassow_sort_steckinlay"
+DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy_v5" / "kassow_sort_steckinlay"
 """The repo copy of the package's twin folder, used unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
 
 TCP_OFFSET_M = 0.242
@@ -90,7 +90,7 @@ KNOWN_SOURCES = {
     "scene.py": "a4cb32ec1cb394c2",
     "gap/kassow_task.py": "e621508c98a34b68",
     "gap/calib.py": "9fa292b65d321ece",
-    "assets/scene.json": "e7aff903560ca021",
+    "assets/scene.json": "410f25c2bfbc6287",
 }
 """First 16 hex digits of the SHA-256 of the package files the numbers above come from."""
 

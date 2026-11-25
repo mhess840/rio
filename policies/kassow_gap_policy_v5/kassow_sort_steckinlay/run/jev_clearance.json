@@ -1,0 +1,228 @@
+[
+ {
+  "episode": 74,
+  "tilt_deg": 32.99761378636937,
+  "success": true,
+  "min_mm": 103.8,
+  "per_node (mm, robot body, rig part, t)": {
+   "start": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    0.1
+   ],
+   "grasp_sg.look": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    2.4
+   ],
+   "grasp_sg.open": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    3.6
+   ],
+   "grasp_sg.approach": [
+    205.8,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    11.7
+   ],
+   "grasp_sg.refine": [
+    205.7,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    14.9
+   ],
+   "grasp_sg.to_pregrasp": [
+    477.4,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    22.0
+   ],
+   "grasp_sg.above": [
+    473.4,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    22.9
+   ],
+   "grasp_sg.reach": [
+    460.9,
+    "link3",
+    "rig_jev_camera_housing",
+    26.1
+   ],
+   "grasp_sg.close": [
+    461.1,
+    "link3",
+    "rig_jev_camera_housing",
+    28.4
+   ],
+   "grasp_sg.pull": [
+    469.9,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    30.0
+   ],
+   "grasp_sg.lift": [
+    397.2,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    33.7
+   ],
+   "insert_sg.slot": [
+    397.2,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    34.1
+   ],
+   "insert_sg.plan": [
+    397.2,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    34.1
+   ],
+   "insert_sg.over": [
+    103.8,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    41.3
+   ],
+   "insert_sg.down": [
+    246.6,
+    "linkJ6",
+    "rig_jev_camera_face",
+    49.0
+   ],
+   "insert_sg.release": [
+    247.9,
+    "linkJ6",
+    "rig_jev_camera_face",
+    50.6
+   ],
+   "insert_sg.away": [
+    169.4,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    52.6
+   ],
+   "insert_sg.open_wide": [
+    169.5,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    55.0
+   ]
+  }
+ },
+ {
+  "episode": 22,
+  "tilt_deg": 13.010532908486319,
+  "success": true,
+  "min_mm": 124.9,
+  "per_node (mm, robot body, rig part, t)": {
+   "insert_sg.open_wide": [
+    188.0,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    52.1
+   ],
+   "grasp_sg.look": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    1.6
+   ],
+   "grasp_sg.open": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    2.8
+   ],
+   "grasp_sg.view_pose": [
+    345.1,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    2.8
+   ],
+   "grasp_sg.approach": [
+    205.8,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    11.0
+   ],
+   "grasp_sg.refine": [
+    205.7,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    12.5
+   ],
+   "grasp_sg.to_pregrasp": [
+    350.0,
+    "link3",
+    "rig_jev_camera_housing",
+    19.0
+   ],
+   "grasp_sg.above": [
+    341.4,
+    "link3",
+    "rig_jev_camera_housing",
+    19.9
+   ],
+   "grasp_sg.reach": [
+    335.7,
+    "link3",
+    "rig_jev_camera_housing",
+    23.1
+   ],
+   "grasp_sg.close": [
+    335.9,
+    "link3",
+    "rig_jev_camera_housing",
+    25.4
+   ],
+   "grasp_sg.pull": [
+    343.1,
+    "link3",
+    "rig_jev_camera_housing",
+    27.1
+   ],
+   "grasp_sg.lift": [
+    348.7,
+    "link3",
+    "rig_jev_camera_housing",
+    30.6
+   ],
+   "insert_sg.slot": [
+    348.7,
+    "link3",
+    "rig_jev_camera_housing",
+    31.0
+   ],
+   "insert_sg.over": [
+    124.9,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    38.5
+   ],
+   "insert_sg.down": [
+    263.8,
+    "linkJ6",
+    "rig_jev_camera_face",
+    46.1
+   ],
+   "insert_sg.release": [
+    263.1,
+    "linkJ6",
+    "rig_jev_camera_face",
+    47.7
+   ],
+   "insert_sg.away": [
+    187.9,
+    "linkJ6",
+    "rig_jev_camera_housing",
+    49.7
+   ]
+  }
+ }
+]
