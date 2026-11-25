@@ -73,6 +73,10 @@ from .workflow import Result, Runner, install_shims
 ROLES = ("wrist", "overview", "jev")
 CAMERA_ADDRS = {"wrist": "127.0.0.1:5150", "overview": "127.0.0.1:5151", "jev": "127.0.0.1:5152"}
 CAMERA_FPS = {"wrist": 15, "overview": 15, "jev": 6}  # jev is on USB 2 (``experiments.jev_camera``)
+JEV_COLOR = {"exposure": 166.0, "gain": 64.0, "white_balance": 4600.0}
+"""Fixed colour settings of the jev camera: the values its auto exposure and white balance report once settled,
+held. With them on, auto exposure brightened the image within ~2 s and auto white balance cooled it, and the
+policy's wall-edge contrast (red over blue, threshold 15) fell from 27 to 9; held, it stays >= 23 (2026-11-25)."""
 DEMO_START_OPENING = 0.66
 """The twin's home gripper (``home_gripper_q=.32`` of 0.93), as an opening."""
 
@@ -108,6 +112,8 @@ class Args:
     """Fastest joint speed of the start moveJ, rad/s."""
     camera_clearance_m: float = CAMERA_CLEARANCE_M
     """Keep-out radius from the jev camera to the arm's centre line (contact was at 0.19 m on 2026-11-16)."""
+    jev_auto_color: bool = False
+    """Leave the jev camera's auto exposure and white balance on instead of holding ``JEV_COLOR``."""
     adapt: bool = False
     """Real-cell adaptation of the 2026-11-24 perception (``adapt.py``): carton by text prompt, walls by
     multi-height prompts, higher grasp. Off: the package's policy runs unchanged (built in sim, applied here)."""
@@ -272,8 +278,13 @@ def event_logger(log_dir: Path) -> Callable[[dict], None]:
 
 
 @contextmanager
-def cameras(roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], mw: str) -> Generator:
-    """Start the RealSense nodes of ``roles``; yield ``photo(role)`` (fresh RGB, or None for a role not started)."""
+def cameras(
+    roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], mw: str, jev_color: dict | None = JEV_COLOR
+) -> Generator:
+    """Start the RealSense nodes of ``roles``; yield ``photo(role)`` (fresh RGB, or None for a role not started).
+
+    ``jev_color`` holds the jev camera's exposure, gain and white balance; None leaves them automatic.
+    """
     from rio_hw import time
     from rio_hw.middleware import ServerManager
 
@@ -299,6 +310,10 @@ def cameras(roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], 
     with ExitStack() as stack:
         stack.enter_context(ServerManager(mw, list(servers.values())))
         live = {role: stack.enter_context(clients[role]()) for role in roles}
+        if jev_color is not None and "jev" in live:
+            live["jev"].set_exposure(jev_color["exposure"], jev_color["gain"])
+            live["jev"].set_white_balance(jev_color["white_balance"])
+            logger.info("jev camera colour held: {}", jev_color)
         for cam in live.values():
             fresh_frame(cam, max_age_s=1.0)
         time.sleep(CAMERA_WARMUP_S)  # auto exposure settles after the first frames (jev_ask does the same)
@@ -472,7 +487,7 @@ def command_look(args: Args) -> bool:
     """Fixed cameras and SAM 3.1, no arm: the carton from the overview, bay 1 from the jev camera, then the plan."""
     s = setup(args)
     arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING)
-    with cameras(("overview", "jev"), s.calibrations, args.mw) as photo:
+    with cameras(("overview", "jev"), s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR) as photo:
         tools = CellTools(arm, photo, s.calibrations, s.frames, s.guard, Operator(auto=True))
         from .cell import save_frames
 
@@ -497,13 +512,17 @@ def command_run(args: Args) -> Result:
     with ExitStack() as stack:
         if args.dry_run:
             arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING)
-            photo = blank_wrist(stack.enter_context(cameras(("overview", "jev"), s.calibrations, args.mw)))
+            photo = blank_wrist(
+                stack.enter_context(
+                    cameras(("overview", "jev"), s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR)
+                )
+            )
         else:
             env = stack.enter_context(live_env(args))
             from .cell import LiveArm
 
             arm = LiveArm(env, s.frames)
-            photo = stack.enter_context(cameras(ROLES, s.calibrations, args.mw))
+            photo = stack.enter_context(cameras(ROLES, s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR))
             if args.start and not move_to_start(env, s, operator, args.home_joint_speed):
                 return Result("stopped", reason="start pose not reached")
         tools = CellTools(
