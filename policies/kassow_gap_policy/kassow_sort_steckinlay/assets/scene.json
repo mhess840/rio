@@ -1,0 +1,515 @@
+{
+ "units": "metres, radians, kg unless a key ends in _in (inches) or _deg",
+ "frames": {
+  "base": "Kassow base = URDF root link 'base'; all calibrations are in it",
+  "table": "user's frame: origin at the table top's front-left corner, x along the 44 in side, y away from the robot, z up; URDF link 'workspace_origin'",
+  "work_surface": "robosimstudio's frame: middle of the table top, axes as 'table'; URDF link 'work_surface_center'",
+  "base_from_table": [
+   [
+    0.707107,
+    -0.707107,
+    0.0,
+    -0.377171
+   ],
+   [
+    0.707107,
+    0.707107,
+    0.0,
+    -0.125724
+   ],
+   [
+    0.0,
+    0.0,
+    1.0,
+    -0.021
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "base_from_work_surface": [
+   [
+    0.707107,
+    -0.707107,
+    0.0,
+    -0.413092
+   ],
+   [
+    0.707107,
+    0.707107,
+    0.0,
+    0.70046
+   ],
+   [
+    0.0,
+    0.0,
+    1.0,
+    -0.021
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "how_measured": "table axes from the hole grid, ArUco 3 and the crate in the calibrated jev/overview depth (crate within 1 deg and ~1 in of the tape measure); base position from the user"
+ },
+ "table": {
+  "size_in": [
+   44.0,
+   48.0
+  ],
+  "size_m": [
+   1.1176,
+   1.2192
+  ],
+  "top_z_base_m": -0.021,
+  "surface": "black anodised optical breadboard, threaded holes on a square grid (pitch ~25 mm, probably 1 in; not measured)",
+  "height_above_floor_in": 36.0,
+  "height_above_floor_m": 0.9144
+ },
+ "robot": {
+  "urdf": "kr1018_ag95.urdf",
+  "arm": "Kassow KR1018 (7 DOF)",
+  "joint_names": [
+   "joint0",
+   "joint1",
+   "joint2",
+   "joint3",
+   "joint4",
+   "joint5",
+   "joint6"
+  ],
+  "ee_link": "end_effector (Kassow flange = controller TCP)",
+  "base_pose_work_surface": [
+   -0.2032,
+   -0.7874,
+   0.021,
+   0.0,
+   0.0,
+   -0.382683,
+   0.92388
+  ],
+  "base_position_table_in": [
+   14.0,
+   -7.0
+  ],
+  "base_origin_above_table_m": 0.021,
+  "base_yaw_in_table_deg": -45.0,
+  "home_q_sort": [
+   5.4489,
+   0.0628,
+   3.1436,
+   2.4964,
+   -0.1175,
+   0.3172,
+   1.6048
+  ],
+  "home_tcp_sort_base": [
+   -0.2025,
+   0.352,
+   0.446,
+   1.1632,
+   -2.7633,
+   -0.5686
+  ],
+  "control_on_real_robot": "KORD joint velocity streaming at 100 Hz (teleop/policy) and moveJ for homing"
+ },
+ "gripper": {
+  "model": "DH Robotics AG-160-95 (\"AG95\"), parallel linkage, 95 mm stroke",
+  "mount": "on end_effector, no adapter, turned +90 deg about flange z: fingers close along flange y",
+  "urdf_joint": "left_outer_knuckle_joint (other 5 finger joints mimic it)",
+  "urdf_open_q": 0.0,
+  "urdf_closed_q": 0.93,
+  "tcp_link": "grasp_link (0.19 m along flange z)",
+  "fingertip_from_flange_m": {
+   "open": 0.1844,
+   "closed": 0.2002
+  },
+  "approach_axis_flange": [
+   0,
+   0,
+   1
+  ],
+  "close_axis_flange": [
+   0,
+   1,
+   0
+  ],
+  "pad_m": {
+   "thickness": 0.012,
+   "width": 0.021,
+   "length": 0.034
+  },
+  "real_command": "rio opening 0..1 = jaw distance 0..95 mm (0 closed); the sort task opens to 0.4 (~38 mm), force 70 %"
+ },
+ "cameras": {
+  "overview": {
+   "serial": "261222078043",
+   "model": "Intel RealSense D435i, colour stream",
+   "width": 640,
+   "height": 480,
+   "fx": 607.727,
+   "fy": 607.626,
+   "cx": 327.483,
+   "cy": 258.744,
+   "distortion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fov_y_deg": 43.11,
+   "convention": "OpenCV / robosimstudio CameraSpec: +z optical axis, +x right, +y down",
+   "calibrated": "2026-11-23T17:16:48",
+   "leave_one_out_mm": [
+    0.57,
+    1.2
+   ],
+   "calibration_file": "calibration/overview.json",
+   "urdf_frame": "overview_camera_optical",
+   "mount": "fixed",
+   "pose_base": [
+    0.36381,
+    0.55488,
+    0.49237,
+    -0.678925,
+    -0.527019,
+    0.347428,
+    0.374974
+   ],
+   "pose_work_surface": [
+    0.44641,
+    -0.65229,
+    0.51337,
+    -0.828926,
+    -0.227089,
+    0.177485,
+    0.479386
+   ],
+   "eye_work_surface": [
+    0.4464,
+    -0.6523,
+    0.5134
+   ],
+   "look_at_work_surface": [
+    -0.1042,
+    0.1157,
+    0.0
+   ],
+   "position_table_in": [
+    39.6,
+    -1.7,
+    20.2
+   ]
+  },
+  "jev": {
+   "serial": "262722073415",
+   "model": "Intel RealSense D435i, colour stream",
+   "width": 640,
+   "height": 480,
+   "fx": 605.696,
+   "fy": 604.575,
+   "cx": 320.552,
+   "cy": 248.553,
+   "distortion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fov_y_deg": 43.3,
+   "convention": "OpenCV / robosimstudio CameraSpec: +z optical axis, +x right, +y down",
+   "calibrated": "2026-11-24T18:22:14",
+   "leave_one_out_mm": [
+    0.48,
+    0.83
+   ],
+   "calibration_file": "calibration/jev.json",
+   "urdf_frame": "jev_camera_optical",
+   "mount": "fixed",
+   "pose_base": [
+    -0.429323,
+    0.512149,
+    0.827997,
+    0.927759,
+    0.369482,
+    -0.048477,
+    -0.019897
+   ],
+   "pose_work_surface": [
+    -0.144634,
+    -0.121678,
+    0.848997,
+    0.998532,
+    -0.01368,
+    -0.037172,
+    -0.036934
+   ],
+   "eye_work_surface": [
+    -0.1427,
+    -0.1246,
+    0.8779
+   ],
+   "look_at_work_surface": [
+    -0.1912,
+    0.1092,
+    0.0
+   ],
+   "position_table_in": [
+    16.4,
+    19.1,
+    34.6
+   ],
+   "calibration_note": "turned down ~10.6 deg on its mount for the GaP task and recalibrated 2026-11-24 (sim_corrections_2026-11-24, item 5)"
+  },
+  "wrist": {
+   "serial": "112322070077",
+   "model": "Intel RealSense D435i, colour stream",
+   "width": 640,
+   "height": 480,
+   "fx": 605.91,
+   "fy": 606.069,
+   "cx": 333.65,
+   "cy": 244.95,
+   "distortion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fov_y_deg": 43.21,
+   "convention": "OpenCV / robosimstudio CameraSpec: +z optical axis, +x right, +y down",
+   "calibrated": "2026-11-16T16:07:38",
+   "leave_one_out_mm": [
+    1.38,
+    2.16
+   ],
+   "calibration_file": "calibration/wrist.json",
+   "urdf_frame": "wrist_camera_optical",
+   "mount": "on the TCP (URDF end_effector = Kassow flange)",
+   "pose_tcp": [
+    -0.078,
+    0.03351,
+    0.02763,
+    -0.048925,
+    0.050547,
+    -0.699027,
+    0.711627
+   ],
+   "robosimstudio": "CameraSpec(parent_frame=<arm name>, xform=pose_tcp) -- check against the hand it sees"
+  },
+  "phone_pixel7": {
+   "camera": "Google Pixel 7, 1080p video, lens/zoom as used in videos/handy_calibration.mp4 (0.7x ultra-wide assumed, see README)",
+   "image_orientation": "sensor landscape 1920x1080 (as overview.mp4/task.mp4 are stored); portrait videos carry rotation=-90 and must be rotated back first",
+   "width": 1920,
+   "height": 1080,
+   "fx": 1108.29,
+   "fy": 1109.63,
+   "cx": 952.62,
+   "cy": 576.01,
+   "dist_model": "OpenCV k1,k2,p1,p2,k3",
+   "dist": [
+    0.0334,
+    -0.36685,
+    0.00883,
+    -0.00169,
+    0.99704
+   ],
+   "std_fx_fy_cx_cy_px": [
+    1.15,
+    1.14,
+    0.63,
+    0.57
+   ],
+   "rms_px": 0.44,
+   "n_views": 94,
+   "hfov_deg": 81.8,
+   "vfov_deg": 51.9,
+   "board": "ChArUco 11 x 8 squares, DICT_4X4_50, legacy pattern, marker/square 0.72 (square size not needed for intrinsics)",
+   "source": "videos/handy_calibration.mp4, 2026-11-23, 105 frames at 8 fps, worst 10 % dropped"
+  }
+ },
+ "objects": [
+  {
+   "name": "crate",
+   "table_in": {
+    "x_from": 2.5,
+    "x_to": 26.0,
+    "y_from": 19.5,
+    "y_to": 34.125
+   },
+   "size_m": [
+    0.5969,
+    0.3715,
+    0.269
+   ],
+   "center_work_surface_m": [
+    -0.1968,
+    0.0714,
+    0.1345
+   ],
+   "center_base_m": [
+    -0.6028,
+    0.6118,
+    0.1135
+   ],
+   "yaw_in_work_surface_deg": 0.0,
+   "description": "grey plastic crate with an inlay of corrugated cardboard: one cross wall across the width, four slanted long walls on each side, slotted together, not glued",
+   "tilt": "front edge flat on the table, back edge raised 4.5 in above the table: ~17.1 deg about the table x axis, leaning towards the robot (atan(4.5 / 14.625))",
+   "inlay_reference": [
+    "videos/crate_measurement.mp4",
+    "reference/crate_inlay_topdown.jpg"
+   ],
+   "inlay_dynamics": "IMPORTANT: the cardboard walls are thin and compliant; they bend, tilt and slide when the box is pushed between them and guide it in. Simulate them as a bending material (paper/cloth or plates on compliant joints), fit stiffness and friction to a moment in the task video where a wall visibly bends, and report it",
+   "height_note": "rim height 0.269 m from depth; outer size from the tape measure"
+  },
+  {
+   "name": "pickup_tray",
+   "table_in": {
+    "x_from": 29.5,
+    "x_to": 38.2,
+    "y_from": 21.5,
+    "y_to": 35.4
+   },
+   "size_m": [
+    0.221,
+    0.3531,
+    0.158
+   ],
+   "center_work_surface_m": [
+    0.301,
+    0.113,
+    0.079
+   ],
+   "center_base_m": [
+    -0.2802,
+    0.9932,
+    0.058
+   ],
+   "yaw_in_work_surface_deg": 0.0,
+   "description": "black foam tray with two pockets; the object starts in it",
+   "size_note": "only the front-left corner is measured by hand; size and height from depth (+-1 in)"
+  },
+  {
+   "name": "object",
+   "table_in": {
+    "x_from": 29.5,
+    "x_to": 37.5,
+    "y_from": 21.5,
+    "y_to": 27.5
+   },
+   "size_m": [
+    0.2032,
+    0.1524,
+    null
+   ],
+   "center_work_surface_m": [
+    0.2921,
+    0.0127,
+    0.0
+   ],
+   "center_base_m": [
+    -0.2155,
+    0.916,
+    -0.021
+   ],
+   "yaw_in_work_surface_deg": 0.0,
+   "description": "red-brown product box made of light cardboard (a fan box); starts slightly tilted in the foam tray (varying angle), is grasped from above at its top edge (jaws on the two large faces) and ends upright in a crate space on its long edge, 6 in high",
+   "mass_note": "light (cardboard box), not weighed",
+   "size_note": "8 x 6 in as given by the user (the large face); thickness not measured; box placed at the pickup space's front-left corner here, its real place is in the demo"
+  }
+ ],
+ "keep_out": [
+  {
+   "name": "jev_camera_stand",
+   "stand_position_table_in": [
+    -14.0,
+    19.5
+   ],
+   "boom_height_table_in": 33.0,
+   "camera_head_table_in": [
+    16.4,
+    19.1,
+    34.6
+   ],
+   "note": "stand of the jev camera left of the table with a horizontal boom over the table to the camera head (calibrated, see cameras.jev); the whole stand, boom and camera must not be touched"
+  }
+ ],
+ "markers": {
+  "dictionary": "DICT_4X4_50",
+  "id3_table": {
+   "size_m": 0.05,
+   "glued": true,
+   "pose_base": [
+    -0.37538,
+    0.47734,
+    -0.02073,
+    -0.011257,
+    -0.0244,
+    -0.370831,
+    0.928312
+   ]
+  },
+  "id1_gripper": {
+   "size_m": 0.03,
+   "center_tcp_m": [
+    -0.0253,
+    0.0005,
+    0.0874
+   ]
+  }
+ },
+ "videos": {
+  "overview": {
+   "file": "videos/overview.mp4",
+   "camera": "Google Pixel 7, ultra-wide lens (0.7x), hand-held walk-around",
+   "size": "1920x1080 HEVC, 29.97 fps, 58.3 s",
+   "recorded": "2026-11-23"
+  },
+  "task": {
+   "file": "videos/task.mp4",
+   "camera": "Google Pixel 7, fixed",
+   "size": "1920x1080 H.264, 30 fps, 73.6 s",
+   "recorded": "2026-10-30",
+   "task": "put the object in space 1/2/3 of the crate (experiment 'sort')",
+   "start_state": "the box stands in the foam tray slightly tilted, at an angle that varies from pass to pass",
+   "end_state": "the box stands upright in a crate space on its long edge, 6 in high (8 in horizontal)",
+   "camera_pose_hint": "the phone stood about where the RealSense overview camera stands (cameras.overview), looking the same way; start a camera fit from that pose"
+  },
+  "crate_measurement": {
+   "file": "videos/crate_measurement.mp4",
+   "camera": "Google Pixel 7, hand-held, portrait",
+   "size": "1920x1080 HEVC stored with rotation -90 (shown 1080x1920), 30 fps, 13.3 s",
+   "recorded": "2026-11-23",
+   "shows": "the crate and its cardboard inlay from above with a tape measure (inches): how the inlay must look"
+  },
+  "handy_calibration": {
+   "file": "videos/handy_calibration.mp4",
+   "camera": "Google Pixel 7, portrait",
+   "size": "as crate_measurement, 13.1 s",
+   "recorded": "2026-11-23",
+   "shows": "ChArUco board for the phone intrinsics, result in cameras.phone_pixel7"
+  }
+ },
+ "camera_hardware": "three Intel RealSense D435i (overview, jev, wrist), colour 640x480; the rearmost camera visible in the videos and stills is not part of the setup, there are no images from it",
+ "demo": {
+  "folder": "demo/sort_traj_0000",
+  "source": "human teleop demo traj_0000 of the 'sort' set, 2026-10-29, 'put the object in space 1' (not a policy rollout)",
+  "files": {
+   "trajectory.csv": "100 Hz: joints, TCP pose6 (base frame), gripper measured/commanded, target TCP + gripper",
+   "wrist.mp4": "RealSense wrist camera (camera_1), same frames",
+   "overview.mp4": "RealSense overview camera (camera_2), same frames"
+  },
+  "duration_s": 16.1,
+  "gripper_values": "0 = closed, 0.7 = open (as recorded); 0.16 measured while holding the box",
+  "note": "the setup is essentially unchanged since; the cardboard inlay may have slipped a little (target state: videos/crate_measurement.mp4), the overview camera may sit slightly differently than at its 2026-11-23 calibration"
+ }
+}

@@ -1,0 +1,9 @@
+TILT set= 13.0 rest= 13.0 drift=  0.0mm center_surface=[0.2943, -0.0282, 0.1019] top_z=  176mm above_rim=  68mm in_tray=True
+TILT set= 15.5 rest= 15.5 drift=  0.0mm center_surface=[0.2942, -0.0277, 0.1016] top_z=  175mm above_rim=  67mm in_tray=True
+TILT set= 18.0 rest= 18.0 drift=  0.0mm center_surface=[0.2941, -0.0271, 0.1012] top_z=  174mm above_rim=  66mm in_tray=True
+TILT set= 20.5 rest= 20.6 drift=  0.0mm center_surface=[0.2941, -0.0263, 0.1006] top_z=  172mm above_rim=  64mm in_tray=True
+TILT set= 23.0 rest= 23.1 drift=  0.0mm center_surface=[0.294, -0.0254, 0.0998] top_z=  170mm above_rim=  62mm in_tray=True
+TILT set= 25.5 rest= 25.8 drift=  0.2mm center_surface=[0.2939, -0.0244, 0.0988] top_z=  167mm above_rim=  59mm in_tray=True
+TILT set= 28.0 rest= 28.3 drift=  0.2mm center_surface=[0.2939, -0.023, 0.0978] top_z=  165mm above_rim=  57mm in_tray=True
+TILT set= 30.5 rest= 30.8 drift=  0.2mm center_surface=[0.2938, -0.0214, 0.0966] top_z=  162mm above_rim=  54mm in_tray=True
+TILT set= 33.0 rest= 33.3 drift=  0.2mm center_surface=[0.2937, -0.0195, 0.0953] top_z=  159mm above_rim=  51mm in_tray=True

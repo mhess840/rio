@@ -1,0 +1,363 @@
+{
+ "version": 3,
+ "meta": {
+  "name": "insert_v1",
+  "description": "Pull the fan carton out of the tray's foam pocket by its upper edge and insert it upright into one bay of the crate insert. Privileged: carton and bay poses come from the simulator."
+ },
+ "nodes": {
+  "grasp": {
+   "type": "subgraph",
+   "ref": "grasp_sg"
+  },
+  "insert": {
+   "type": "subgraph",
+   "ref": "insert_sg"
+  },
+  "done": {
+   "type": "end",
+   "status": "success"
+  },
+  "abort": {
+   "type": "end",
+   "status": "failure"
+  }
+ },
+ "edges": [
+  [
+   "START",
+   "grasp"
+  ]
+ ],
+ "conditional_edges": {
+  "grasp": {
+   "router_field": "exit",
+   "mapping": {
+    "held": "insert",
+    "missed": "abort"
+   }
+  },
+  "insert": {
+   "router_field": "exit",
+   "mapping": {
+    "placed": "done",
+    "failed": "abort"
+   }
+  }
+ },
+ "subgraphs": {
+  "grasp_sg": {
+   "skill": "generic",
+   "inputs": {},
+   "outputs": {},
+   "nodes": {
+    "carton": {
+     "type": "tool",
+     "tool": "sim.get_object_pose",
+     "inputs": {
+      "object_name": "fan_box"
+     }
+    },
+    "plan": {
+     "type": "script",
+     "script": "scripts/plan_grasp.py",
+     "inputs": {
+      "carton": {
+       "$ref": "carton.pose"
+      }
+     }
+    },
+    "open": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.34,
+      "settle_steps": 10
+     }
+    },
+    "approach": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.pregrasp"
+      }
+     }
+    },
+    "reach": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.grasp"
+      },
+      "speed_mps": 0.04
+     }
+    },
+    "close": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.95,
+      "ramp_steps": 45,
+      "settle_steps": 25
+     }
+    },
+    "pull": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.pulled"
+      }
+     }
+    },
+    "lift": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.clear"
+      }
+     }
+    },
+    "carton_up": {
+     "type": "tool",
+     "tool": "sim.get_object_pose",
+     "inputs": {
+      "object_name": "fan_box"
+     }
+    },
+    "check": {
+     "type": "script",
+     "script": "scripts/check_held.py",
+     "inputs": {
+      "before": {
+       "$ref": "carton.pose"
+      },
+      "after": {
+       "$ref": "carton_up.pose"
+      }
+     }
+    },
+    "held": {
+     "type": "noop"
+    },
+    "above": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.above"
+      }
+     }
+    }
+   },
+   "edges": [
+    [
+     "START",
+     "carton"
+    ],
+    [
+     "carton",
+     "plan"
+    ],
+    [
+     "plan",
+     "open"
+    ],
+    [
+     "open",
+     "approach"
+    ],
+    [
+     "approach",
+     "above"
+    ],
+    [
+     "above",
+     "reach"
+    ],
+    [
+     "reach",
+     "close"
+    ],
+    [
+     "close",
+     "pull"
+    ],
+    [
+     "pull",
+     "lift"
+    ],
+    [
+     "lift",
+     "carton_up"
+    ],
+    [
+     "carton_up",
+     "check"
+    ],
+    [
+     "check",
+     "held"
+    ],
+    [
+     "held",
+     "END"
+    ]
+   ],
+   "conditional_edges": {},
+   "exit": {
+    "router_field": null,
+    "success_values": [
+     "held"
+    ]
+   },
+   "on_error": "missed"
+  },
+  "insert_sg": {
+   "skill": "generic",
+   "inputs": {},
+   "outputs": {},
+   "nodes": {
+    "slot": {
+     "type": "tool",
+     "tool": "sim.kassow_slot_goal",
+     "inputs": {
+      "space": 1
+     }
+    },
+    "hand": {
+     "type": "tool",
+     "tool": "robot.get_ee_pose",
+     "inputs": {}
+    },
+    "carton": {
+     "type": "tool",
+     "tool": "sim.get_object_pose",
+     "inputs": {
+      "object_name": "fan_box"
+     }
+    },
+    "plan": {
+     "type": "script",
+     "script": "scripts/plan_insert.py",
+     "inputs": {
+      "hand": {
+       "$ref": "hand.pose"
+      },
+      "carton": {
+       "$ref": "carton.pose"
+      },
+      "slot": {
+       "$ref": "slot"
+      },
+      "sink_m": 0.004
+     }
+    },
+    "over": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.over"
+      }
+     }
+    },
+    "down": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.inserted"
+      },
+      "speed_mps": 0.05
+     }
+    },
+    "release": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "width_m": 0.038,
+      "ramp_steps": 30,
+      "settle_steps": 20
+     }
+    },
+    "away": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.retreat"
+      }
+     }
+    },
+    "placed": {
+     "type": "noop"
+    },
+    "open_wide": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.34,
+      "settle_steps": 10
+     }
+    }
+   },
+   "edges": [
+    [
+     "START",
+     "slot"
+    ],
+    [
+     "slot",
+     "hand"
+    ],
+    [
+     "hand",
+     "carton"
+    ],
+    [
+     "carton",
+     "plan"
+    ],
+    [
+     "plan",
+     "over"
+    ],
+    [
+     "over",
+     "down"
+    ],
+    [
+     "down",
+     "release"
+    ],
+    [
+     "release",
+     "away"
+    ],
+    [
+     "away",
+     "open_wide"
+    ],
+    [
+     "open_wide",
+     "placed"
+    ],
+    [
+     "placed",
+     "END"
+    ]
+   ],
+   "conditional_edges": {},
+   "exit": {
+    "router_field": null,
+    "success_values": [
+     "placed"
+    ]
+   },
+   "on_error": "failed"
+  }
+ }
+}

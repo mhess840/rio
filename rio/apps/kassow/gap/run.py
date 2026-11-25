@@ -4,7 +4,7 @@
 """Roll out the GaP package's ``insert_v2`` graph on the real Kassow cell.
 
 The package (``kassow_gap_policy``, 2026-11-25, twin folder ``kassow_sort_steckinlay``)
-stays outside the repo; ``--package`` or ``$RIO_GAP_TWIN`` points at it. Its graph and
+lives in ``policies/kassow_gap_policy`` (unchanged); ``--package`` or ``$RIO_GAP_TWIN`` points elsewhere. Its graph and
 scripts run unchanged; this module provides the ``robot.*`` tools (``cell.py``) and
 the twin geometry (``twin.py``).
 
@@ -83,7 +83,7 @@ class Args:
     no_window: bool = False
     """aim: only print and write ``aim.png``, no window."""
     package: Path | None = None
-    """The package's twin folder (``kassow_sort_steckinlay``); default ``$RIO_GAP_TWIN`` or ``~/gap_package/...``."""
+    """The package's twin folder (``kassow_sort_steckinlay``); default ``$RIO_GAP_TWIN`` or the repo copy in ``policies/``."""
     graph: str = "insert_v2"
     """Graph folder under ``gap/graphs``. ``insert_v1`` needs simulator tools and does not run here."""
     dry_run: bool = False

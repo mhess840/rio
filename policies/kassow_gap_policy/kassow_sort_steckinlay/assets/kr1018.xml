@@ -1,0 +1,170 @@
+<mujoco model="kassow_kr1018_ag95">
+  <compiler angle="radian" />
+  <asset>
+    <mesh name="base_kassow_0" content_type="model/stl" file="kassow_kr1018/meshes/visual/base_kassow_0.stl" />
+    <mesh name="base_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/base_kassow_1.stl" />
+    <mesh name="base_kassow_2" content_type="model/stl" file="kassow_kr1018/meshes/visual/base_kassow_2.stl" />
+    <mesh name="base_kassow_3" content_type="model/stl" file="kassow_kr1018/meshes/visual/base_kassow_3.stl" />
+    <mesh name="base_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/base_hull.stl" />
+    <mesh name="link1_kassow_4" content_type="model/stl" file="kassow_kr1018/meshes/visual/link1_kassow_4.stl" />
+    <mesh name="link1_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/link1_kassow_1.stl" />
+    <mesh name="link1_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/link1_hull.stl" />
+    <mesh name="linkJ2_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ2_kassow_1.stl" />
+    <mesh name="linkJ2_kassow_3" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ2_kassow_3.stl" />
+    <mesh name="linkJ2_kassow_4" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ2_kassow_4.stl" />
+    <mesh name="linkJ2_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/linkJ2_hull.stl" />
+    <mesh name="link3_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/link3_kassow_1.stl" />
+    <mesh name="link3_kassow_4" content_type="model/stl" file="kassow_kr1018/meshes/visual/link3_kassow_4.stl" />
+    <mesh name="link3_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/link3_hull.stl" />
+    <mesh name="linkJ4_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ4_kassow_1.stl" />
+    <mesh name="linkJ4_kassow_3" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ4_kassow_3.stl" />
+    <mesh name="linkJ4_kassow_4" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ4_kassow_4.stl" />
+    <mesh name="linkJ4_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/linkJ4_hull.stl" />
+    <mesh name="link5_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/link5_kassow_1.stl" />
+    <mesh name="link5_kassow_3" content_type="model/stl" file="kassow_kr1018/meshes/visual/link5_kassow_3.stl" />
+    <mesh name="link5_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/link5_hull.stl" />
+    <mesh name="linkJ6_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ6_kassow_1.stl" />
+    <mesh name="linkJ6_kassow_3" content_type="model/stl" file="kassow_kr1018/meshes/visual/linkJ6_kassow_3.stl" />
+    <mesh name="linkJ6_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/linkJ6_hull.stl" />
+    <mesh name="end_effector_kassow_1" content_type="model/stl" file="kassow_kr1018/meshes/visual/end_effector_kassow_1.stl" />
+    <mesh name="end_effector_kassow_5" content_type="model/stl" file="kassow_kr1018/meshes/visual/end_effector_kassow_5.stl" />
+    <mesh name="end_effector_hull" content_type="model/stl" file="kassow_kr1018/meshes/collision/end_effector_hull.stl" />
+    <mesh name="base_link" content_type="model/stl" file="dh_ag95/meshes/visual/base_link.stl" scale="0.001 0.001 0.001" />
+    <mesh name="gripper_body" content_type="model/stl" file="dh_ag95/meshes/visual/gripper_body.stl" scale="0.001 0.001 0.001" />
+    <mesh name="outer_knuckle" content_type="model/stl" file="dh_ag95/meshes/visual/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+    <mesh name="inner_knuckle" content_type="model/stl" file="dh_ag95/meshes/visual/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger" content_type="model/stl" file="dh_ag95/meshes/visual/finger.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger_pad" content_type="model/stl" file="dh_ag95/meshes/visual/finger_pad.stl" scale="0.001 0.001 0.001" />
+    <mesh name="base_link_collision" content_type="model/stl" file="dh_ag95/meshes/collision/base_link.stl" scale="0.001 0.001 0.001" />
+    <mesh name="gripper_body_collision" content_type="model/stl" file="dh_ag95/meshes/collision/gripper_body.stl" scale="0.001 0.001 0.001" />
+    <mesh name="outer_knuckle_collision" content_type="model/stl" file="dh_ag95/meshes/collision/outer_knuckle.stl" scale="0.001 0.001 0.001" />
+    <mesh name="inner_knuckle_collision" content_type="model/stl" file="dh_ag95/meshes/collision/inner_knuckle.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger_collision" content_type="model/stl" file="dh_ag95/meshes/collision/finger.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger_pad_collision" content_type="model/stl" file="dh_ag95/meshes/collision/finger_pad.stl" scale="0.001 0.001 0.001" />
+  </asset>
+  <worldbody>
+    <body name="base" gravcomp="1">
+      <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 0.527 1" density="0" mesh="base_kassow_0" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="base_kassow_1" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 0 1" density="0" mesh="base_kassow_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.051 0.051 0.051 1" density="0" mesh="base_kassow_3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.051 0.051 0.051 1" mesh="base_hull" group="3" />
+      <body name="link1" pos="0 0 0.035" gravcomp="1">
+        <inertial pos="0.062 0 0.3221" quat="0.651906 0.249387 0.157539 0.698575" mass="10.2" diaginertia="0.0522228 0.0503968 0.0275069" />
+        <joint name="joint0" range="-6.28319 6.28319" actuatorfrcrange="-500 500" damping="1" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.807 0.165 0.002 1" density="0" mesh="link1_kassow_4" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="link1_kassow_1" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.216 0.216 0.216 1" mesh="link1_hull" group="3" />
+        <body name="linkJ2" pos="0.062 0 0.3222" gravcomp="1">
+          <inertial pos="-0.062 0.1052 0.310374" quat="0.724361 -0.0584272 -0.0508965 0.685052" mass="6.001" diaginertia="0.118069 0.114354 0.0165232" />
+          <joint name="joint1" range="-1.22173 3.14159" actuatorfrcrange="-500 500" damping="1" axis="0 1 0" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="linkJ2_kassow_1" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.051 0.051 0.051 1" density="0" mesh="linkJ2_kassow_3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.807 0.165 0.002 1" density="0" mesh="linkJ2_kassow_4" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.807 0.165 0.002 1" mesh="linkJ2_hull" group="3" />
+          <body name="link3" pos="-0.062 0.1052 0.3396" gravcomp="1">
+            <inertial pos="0.05 0 0.1829" quat="0.700341 0.157786 0.249852 0.649769" mass="5.78" diaginertia="0.0192941 0.0186061 0.010133" />
+            <joint name="joint2" range="-6.28319 6.28319" actuatorfrcrange="-204 204" damping="1" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="link3_kassow_1" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.807 0.165 0.002 1" density="0" mesh="link3_kassow_4" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.807 0.165 0.002 1" mesh="link3_hull" group="3" />
+            <body name="linkJ4" pos="0.05 0 0.1829" gravcomp="1">
+              <inertial pos="-0.05 -0.0857 0.316992" quat="0.679987 -0.0383827 -0.0444472 0.730868" mass="2.251" diaginertia="0.0411106 0.0401295 0.00388436" />
+              <joint name="joint3" range="-1.22173 3.14159" actuatorfrcrange="-204 204" damping="1" axis="0 1 0" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="linkJ4_kassow_1" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.051 0.051 0.051 1" density="0" mesh="linkJ4_kassow_3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.807 0.165 0.002 1" density="0" mesh="linkJ4_kassow_4" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.807 0.165 0.002 1" mesh="linkJ4_hull" group="3" />
+              <body name="link5" pos="-0.05 -0.0857 0.3764" gravcomp="1">
+                <inertial pos="0 0 0.1011" quat="0.718712 0.695303 0.00174932 -0.00176168" mass="1.7" diaginertia="0.00387562 0.00381573 0.00185174" />
+                <joint name="joint4" range="-6.28319 6.28319" actuatorfrcrange="-80 80" damping="1" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="link5_kassow_1" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.051 0.051 0.051 1" density="0" mesh="link5_kassow_3" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.051 0.051 0.051 1" mesh="link5_hull" group="3" />
+                <body name="linkJ6" pos="0 0 0.1011" gravcomp="1">
+                  <inertial pos="0 0.111 0" quat="0.999743 0.0225051 7.24868e-05 0.00286981" mass="1.761" diaginertia="0.00370675 0.00364303 0.00192237" />
+                  <joint name="joint5" range="-6.28319 6.28319" actuatorfrcrange="-80 80" damping="1" axis="0 1 0" />
+                  <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="linkJ6_kassow_1" />
+                  <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.051 0.051 0.051 1" density="0" mesh="linkJ6_kassow_3" />
+                  <geom type="mesh" rgba="0.051 0.051 0.051 1" mesh="linkJ6_hull" group="3" />
+                  <body name="end_effector" pos="0 0.111 0.108" gravcomp="1">
+                    <inertial pos="1.98186e-05 -9.16785e-05 0.033403" quat="0.999934 0.000770739 0.000175098 0.0114849" mass="1.16416" diaginertia="0.00306476 0.00284624 0.000772192" />
+                    <joint name="joint6" range="-6.28319 6.28319" actuatorfrcrange="-80 80" damping="1" />
+                    <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.216 0.216 0.216 1" density="0" mesh="end_effector_kassow_1" />
+                    <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.527 0.527 0.527 1" density="0" mesh="end_effector_kassow_5" />
+                    <geom quat="1 0 0 0" type="mesh" rgba="0.527 0.527 0.527 1" mesh="end_effector_hull" group="3" />
+                    <geom quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="base_link" />
+                    <geom quat="0.707107 0 0 0.707107" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="base_link_collision" group="3" />
+                    <geom quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="gripper_body" />
+                    <geom quat="0.707107 0 0 0.707107" type="mesh" rgba="0.1 0.1 0.1 1" mesh="gripper_body_collision" group="3" />
+                    <body name="left_inner_knuckle" pos="0.0254 0.016 0.10586" quat="0.652549 -0.272359 0.272359 0.652549" gravcomp="1">
+                      <inertial pos="-0.00177335 0.0254 0.02895" quat="0.707107 0.707107 0 0" mass="0.0711667" diaginertia="3.7e-05 2.1e-05 1.7e-05" />
+                      <joint name="left_inner_knuckle_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 -1 0" />
+                      <geom pos="-0.016 0.0254 -0.10586" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="inner_knuckle" />
+                      <geom pos="-0.016 0.0254 -0.10586" type="mesh" rgba="0.1 0.1 0.1 1" mesh="inner_knuckle_collision" group="3" />
+                    </body>
+                    <body name="left_outer_knuckle" pos="0.00875 0.036673 0.098336" quat="0.654009 0.268835 -0.268835 0.654009" gravcomp="1">
+                      <inertial pos="0.0276785 0.00875 -4.43269e-07" quat="0.5 0.5 0.5 0.5" mass="0.0589066" diaginertia="1.7e-05 1.7e-05 1e-06" />
+                      <joint name="left_outer_knuckle_joint" range="0 0.93" actuatorfrcrange="-50 50" axis="0 -1 0" />
+                      <geom pos="-0.036673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="outer_knuckle" />
+                      <geom pos="-0.036673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="outer_knuckle_collision" group="3" />
+                      <body name="left_finger" pos="0.055 0 0" quat="0.924908 0 0.380191 0" gravcomp="1">
+                        <inertial pos="-0.0193318 0.00875 0.0203744" quat="0.692932 -0.140875 -0.140875 0.692932" mass="0.0831278" diaginertia="2.03681e-05 1.9782e-05 4.58603e-06" />
+                        <joint name="left_finger_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 1 0" />
+                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
+                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
+                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
+                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
+                      </body>
+                    </body>
+                    <body name="right_inner_knuckle" pos="-0.0254 -0.016 0.10586" quat="0.652549 0.272359 0.272359 -0.652549" gravcomp="1">
+                      <inertial pos="-0.00177335 0.0254 0.02895" quat="0.707107 0.707107 0 0" mass="0.0711667" diaginertia="3.7e-05 2.1e-05 1.7e-05" />
+                      <joint name="right_inner_knuckle_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 -1 0" />
+                      <geom pos="-0.016 0.0254 -0.10586" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="inner_knuckle" />
+                      <geom pos="-0.016 0.0254 -0.10586" type="mesh" rgba="0.1 0.1 0.1 1" mesh="inner_knuckle_collision" group="3" />
+                    </body>
+                    <body name="right_outer_knuckle" pos="-0.00875 -0.036673 0.098336" quat="-0.654009 0.268835 0.268835 0.654009" gravcomp="1">
+                      <inertial pos="0.0276785 0.00875 -4.43269e-07" quat="0.5 0.5 0.5 0.5" mass="0.0589066" diaginertia="1.7e-05 1.7e-05 1e-06" />
+                      <joint name="right_outer_knuckle_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 -1 0" />
+                      <geom pos="-0.036673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="outer_knuckle" />
+                      <geom pos="-0.036673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="outer_knuckle_collision" group="3" />
+                      <body name="right_finger" pos="0.055 0 0" quat="0.924908 0 0.380191 0" gravcomp="1">
+                        <inertial pos="-0.0193318 0.00875 0.0203744" quat="0.692932 -0.140875 -0.140875 0.692932" mass="0.0831278" diaginertia="2.03681e-05 1.9782e-05 4.58603e-06" />
+                        <joint name="right_finger_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 1 0" />
+                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
+                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
+                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
+                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
+                      </body>
+                    </body>
+                    <geom type="box" name="wrist_camera_housing" size="0.045 0.0125 0.012" pos="-0.08049259793941912 0.0 0.012856370972767412" quat="0.7116268616981795 -0.04892499049162473 0.050546990176395606 -0.6990268641469383" rgba="0.69 0.7 0.69 1" group="1" contype="0" conaffinity="0" density="0" />
+                    <geom type="box" name="wrist_camera_face" size="0.043 0.01 0.0006" pos="-0.07872430187695285 -1.3037638141172314e-05 0.025331664919422858" quat="0.7116268616981795 -0.04892499049162473 0.050546990176395606 -0.6990268641469383" rgba="0.08 0.09 0.1 1" group="1" contype="0" conaffinity="0" density="0" />
+                    <geom type="box" name="wrist_camera_rgb" size="0.0032 0.0032 0.0005" pos="-0.07816840914880631 -0.022010728719896233 0.026441876766985194" quat="0.7116268616981795 -0.04892499049162473 0.050546990176395606 -0.6990268641469383" rgba="0.12 0.21 0.25 1" group="1" contype="0" conaffinity="0" density="0" />
+                    <geom type="box" name="wrist_camera_ir" size="0.0036 0.0036 0.0005" pos="-0.07904905364730686 0.027981201739040347 0.026618948097558985" quat="0.7116268616981795 -0.04892499049162473 0.050546990176395606 -0.6990268641469383" rgba="0.12 0.21 0.25 1" group="1" contype="0" conaffinity="0" density="0" />
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <joint joint1="left_finger_joint" joint2="left_outer_knuckle_joint" solref=".004 1" solimp=".99 .999 .001" />
+    <joint joint1="left_inner_knuckle_joint" joint2="left_outer_knuckle_joint" solref=".004 1" solimp=".99 .999 .001" />
+    <joint joint1="right_finger_joint" joint2="left_outer_knuckle_joint" solref=".004 1" solimp=".99 .999 .001" />
+    <joint joint1="right_inner_knuckle_joint" joint2="left_outer_knuckle_joint" solref=".004 1" solimp=".99 .999 .001" />
+    <joint joint1="right_outer_knuckle_joint" joint2="left_outer_knuckle_joint" solref=".004 1" solimp=".99 .999 .001" />
+  </equality>
+  <actuator>
+    <position joint="joint0" kp="3000" kv="115" forcerange="-500 500" />
+    <position joint="joint1" kp="3000" kv="115" forcerange="-500 500" />
+    <position joint="joint2" kp="3000" kv="115" forcerange="-204 204" />
+    <position joint="joint3" kp="3000" kv="115" forcerange="-204 204" />
+    <position joint="joint4" kp="3000" kv="115" forcerange="-80 80" />
+    <position joint="joint5" kp="3000" kv="115" forcerange="-80 80" />
+    <position joint="joint6" kp="3000" kv="115" forcerange="-80 80" />
+    <position joint="left_outer_knuckle_joint" kp="22" kv="0.8" forcerange="-2 2" />
+  </actuator>
+</mujoco>

@@ -1,0 +1,346 @@
+{
+ "version": 3,
+ "meta": {
+  "name": "insert_v2",
+  "observation_mode": "on_demand",
+  "description": "Unprivileged: the carton and bay 1 from RGB only (SAM 3.1 + calibrated silhouette fits), no depth, no simulator state. Pull the fan carton out by its upper edge and insert it upright into bay 1."
+ },
+ "nodes": {
+  "grasp": {
+   "type": "subgraph",
+   "ref": "grasp_sg"
+  },
+  "insert": {
+   "type": "subgraph",
+   "ref": "insert_sg"
+  },
+  "done": {
+   "type": "end",
+   "status": "success"
+  },
+  "abort": {
+   "type": "end",
+   "status": "failure"
+  }
+ },
+ "edges": [
+  [
+   "START",
+   "grasp"
+  ]
+ ],
+ "conditional_edges": {
+  "grasp": {
+   "router_field": "exit",
+   "mapping": {
+    "held": "insert",
+    "missed": "abort"
+   }
+  },
+  "insert": {
+   "router_field": "exit",
+   "mapping": {
+    "placed": "done",
+    "failed": "abort"
+   }
+  }
+ },
+ "subgraphs": {
+  "grasp_sg": {
+   "skill": "generic",
+   "inputs": {},
+   "outputs": {},
+   "nodes": {
+    "look": {
+     "type": "script",
+     "script": "scripts/look.py",
+     "inputs": {}
+    },
+    "plan_coarse": {
+     "type": "script",
+     "script": "scripts/plan_grasp.py",
+     "inputs": {
+      "carton": {
+       "$ref": "look.carton"
+      }
+     }
+    },
+    "open": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.34,
+      "settle_steps": 10
+     }
+    },
+    "approach": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan_coarse.pregrasp"
+      }
+     }
+    },
+    "refine": {
+     "type": "script",
+     "script": "scripts/refine.py",
+     "inputs": {
+      "coarse": {
+       "$ref": "look.carton"
+      },
+      "coarse_tilt": {
+       "$ref": "look.tilt_deg"
+      }
+     }
+    },
+    "plan": {
+     "type": "script",
+     "script": "scripts/plan_grasp.py",
+     "inputs": {
+      "carton": {
+       "$ref": "refine.carton"
+      }
+     }
+    },
+    "above": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.above"
+      }
+     }
+    },
+    "reach": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.grasp"
+      },
+      "speed_mps": 0.04
+     }
+    },
+    "close": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.95,
+      "ramp_steps": 45,
+      "settle_steps": 25
+     }
+    },
+    "pull": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.pulled"
+      }
+     }
+    },
+    "lift": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.clear"
+      }
+     }
+    },
+    "check": {
+     "type": "script",
+     "script": "scripts/check_grip.py",
+     "inputs": {}
+    },
+    "held": {
+     "type": "noop"
+    }
+   },
+   "edges": [
+    [
+     "START",
+     "look"
+    ],
+    [
+     "look",
+     "plan_coarse"
+    ],
+    [
+     "plan_coarse",
+     "open"
+    ],
+    [
+     "open",
+     "approach"
+    ],
+    [
+     "approach",
+     "refine"
+    ],
+    [
+     "refine",
+     "plan"
+    ],
+    [
+     "plan",
+     "above"
+    ],
+    [
+     "above",
+     "reach"
+    ],
+    [
+     "reach",
+     "close"
+    ],
+    [
+     "close",
+     "pull"
+    ],
+    [
+     "pull",
+     "lift"
+    ],
+    [
+     "lift",
+     "check"
+    ],
+    [
+     "check",
+     "held"
+    ],
+    [
+     "held",
+     "END"
+    ]
+   ],
+   "conditional_edges": {},
+   "exit": {
+    "router_field": null,
+    "success_values": [
+     "held"
+    ]
+   },
+   "on_error": "missed"
+  },
+  "insert_sg": {
+   "skill": "generic",
+   "inputs": {},
+   "outputs": {},
+   "nodes": {
+    "slot": {
+     "type": "script",
+     "script": "scripts/look_bay.py",
+     "inputs": {
+      "space": 1
+     }
+    },
+    "plan": {
+     "type": "script",
+     "script": "scripts/plan_insert.py",
+     "inputs": {
+      "slot": {
+       "$ref": "slot"
+      }
+     }
+    },
+    "over": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.over"
+      }
+     }
+    },
+    "down": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.inserted"
+      },
+      "speed_mps": 0.05
+     }
+    },
+    "release": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "width_m": 0.038,
+      "ramp_steps": 30,
+      "settle_steps": 20
+     }
+    },
+    "away": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.retreat"
+      }
+     }
+    },
+    "open_wide": {
+     "type": "tool",
+     "tool": "robot.set_grip",
+     "inputs": {
+      "fraction_closed": 0.34,
+      "settle_steps": 10
+     }
+    },
+    "placed": {
+     "type": "noop"
+    }
+   },
+   "edges": [
+    [
+     "START",
+     "slot"
+    ],
+    [
+     "slot",
+     "plan"
+    ],
+    [
+     "plan",
+     "over"
+    ],
+    [
+     "over",
+     "down"
+    ],
+    [
+     "down",
+     "release"
+    ],
+    [
+     "release",
+     "away"
+    ],
+    [
+     "away",
+     "open_wide"
+    ],
+    [
+     "open_wide",
+     "placed"
+    ],
+    [
+     "placed",
+     "END"
+    ]
+   ],
+   "conditional_edges": {},
+   "exit": {
+    "router_field": null,
+    "success_values": [
+     "placed"
+    ]
+   },
+   "on_error": "failed"
+  }
+ }
+}

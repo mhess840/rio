@@ -107,7 +107,7 @@ readme = { file = ["README.md"], content-type = "text/markdown" }
 cache-dir = ".cache/ruff"
 line-length = 128
 indent-width = 4
-extend-exclude = ["third_party/"]
+extend-exclude = ["third_party/", "policies/"]
 target-version = "py310"
 
 [tool.ruff.lint]

@@ -1,0 +1,70 @@
+<mujoco model="steckinlay">
+  <compiler angle="radian" />
+  <worldbody>
+    <body name="cross" pos="0 0.199 .006">
+      <freejoint name="cross_free" />
+      <geom name="cross_web" type="box" pos="0.0 0.0 0.03475" size="0.0018 0.174 0.03475" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <geom name="cross_tab_0" type="box" pos="0.0 -0.1535 0.10475000000000001" size="0.0018 0.02049999999999999 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <geom name="cross_tab_1" type="box" pos="0.0 -0.0925 0.10475000000000001" size="0.0018 0.0345 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <geom name="cross_tab_2" type="box" pos="0.0 -0.0175 0.10475000000000001" size="0.0018 0.034499999999999996 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <geom name="cross_tab_3" type="box" pos="0.0 0.05749999999999998 0.10475000000000001" size="0.0018 0.03449999999999999 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <geom name="cross_tab_4" type="box" pos="0.0 0.13599999999999998 0.10475000000000001" size="0.0018 0.038000000000000006 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+      <body name="strip_0" pos="0 -0.13 0">
+        <joint name="seat_0" axis="0 0 1" range="-.07 .07" stiffness=".24" damping=".013" limited="true" />
+        <geom name="bridge_0" type="box" pos="0.0 0.0 0.10525000000000001" size="0.009 0.0018 0.03475" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <geom name="foot_0_left" type="box" pos="-0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_0_left" pos="-0.009 0 0" euler="0 0 0.04">
+          <joint name="fold_0_left" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_0_left" type="box" pos="-0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+        <geom name="foot_0_right" type="box" pos="0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_0_right" pos="0.009 0 0" euler="0 0 -0.04">
+          <joint name="fold_0_right" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_0_right" type="box" pos="0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+      </body>
+      <body name="strip_1" pos="0 -0.05499999999999999 0">
+        <joint name="seat_1" axis="0 0 1" range="-.07 .07" stiffness=".24" damping=".013" limited="true" />
+        <geom name="bridge_1" type="box" pos="0.0 0.0 0.10525000000000001" size="0.009 0.0018 0.03475" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <geom name="foot_1_left" type="box" pos="-0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_1_left" pos="-0.009 0 0" euler="0 0 0.08499999999999999">
+          <joint name="fold_1_left" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_1_left" type="box" pos="-0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+        <geom name="foot_1_right" type="box" pos="0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_1_right" pos="0.009 0 0" euler="0 0 -0.08499999999999999">
+          <joint name="fold_1_right" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_1_right" type="box" pos="0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+      </body>
+      <body name="strip_2" pos="0 0.01999999999999999 0">
+        <joint name="seat_2" axis="0 0 1" range="-.07 .07" stiffness=".24" damping=".013" limited="true" />
+        <geom name="bridge_2" type="box" pos="0.0 0.0 0.10525000000000001" size="0.009 0.0018 0.03475" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <geom name="foot_2_left" type="box" pos="-0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_2_left" pos="-0.009 0 0" euler="0 0 0.13">
+          <joint name="fold_2_left" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_2_left" type="box" pos="-0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+        <geom name="foot_2_right" type="box" pos="0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_2_right" pos="0.009 0 0" euler="0 0 -0.13">
+          <joint name="fold_2_right" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_2_right" type="box" pos="0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+      </body>
+      <body name="strip_3" pos="0 0.09499999999999997 0">
+        <joint name="seat_3" axis="0 0 1" range="-.07 .07" stiffness=".24" damping=".013" limited="true" />
+        <geom name="bridge_3" type="box" pos="0.0 0.0 0.10525000000000001" size="0.009 0.0018 0.03475" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <geom name="foot_3_left" type="box" pos="-0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_3_left" pos="-0.009 0 0" euler="0 0 0.17500000000000002">
+          <joint name="fold_3_left" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_3_left" type="box" pos="-0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+        <geom name="foot_3_right" type="box" pos="0.006 0.0 0.035250000000000004" size="0.0029999999999999996 0.0018 0.035250000000000004" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        <body name="wing_3_right" pos="0.009 0 0" euler="0 0 -0.17500000000000002">
+          <joint name="fold_3_right" axis="0 0 1" stiffness="1.5" damping=".05" range="-.60 .60" limited="true" />
+          <geom name="panel_3_right" type="box" pos="0.136 0.0 0.07" size="0.136 0.0018 0.07" density="188" friction=".24 .002 .0001" rgba=".60 .425 .258 1" />
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

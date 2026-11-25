@@ -154,3 +154,6 @@ dmypy.json
 **/datasets
 results_data/
 .claude/
+# Policies are kept whole, assets and logs included.
+!/policies/**/assets/
+!/policies/**/*.log

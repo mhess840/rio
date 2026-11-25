@@ -32,8 +32,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-DEFAULT_PACKAGE = Path.home() / "gap_policy_2026-11-25" / "kassow_gap_policy" / "kassow_sort_steckinlay"
-"""Where the extracted package's twin folder lives unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
+DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy" / "kassow_sort_steckinlay"
+"""The repo copy of the package's twin folder, used unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
 
 TCP_OFFSET_M = 0.19
 """Twin TCP (AG95 pads) along the flange's z axis, ``GripperSpec(tcp_offset=(0, 0, .19))`` in ``scene.py``."""
