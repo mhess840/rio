@@ -23,7 +23,8 @@ Before creating a PR, ensure all checks pass with `make test`.
   `rio.apps.kassow.camera_calibration.camera_calibration(serial)` or
   `EXPERIMENTS[name].calibrations()`; do not read `experiments/graph/calibration/handeye/` directly.
   After a new hand-eye fit, copy the accepted JSON over the packaged one.
-- Current state: overview and jev recalibrated 2026-11-23, wrist 2026-11-16. The `pick` overview
+- Current state: overview recalibrated 2026-11-25 (it had turned ~0.7° overnight), jev 2026-11-24
+  (on `gap-insert`), wrist 2026-11-16. The `pick` overview
   camera (262522075082) has no calibration.
 - ArUco id 3 (50 mm, `DICT_4X4_50`) is glued to the table; its `base_from_marker` in
   `wrist.json` is a fixed reference to check a camera without moving the arm.
