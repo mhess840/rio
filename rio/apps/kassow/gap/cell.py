@@ -227,6 +227,7 @@ class CellTools:
         guard: Path checks.
         operator: Approves each motion.
         speed_scale: Plays every path this much slower than planned (0.5: half speed).
+        frames_dir: Every observation's raw images are saved here as ``<n>_<camera>.png``; None saves nothing.
     """
 
     def __init__(
@@ -238,10 +239,13 @@ class CellTools:
         guard: Guard,
         operator: Operator,
         speed_scale: float = 1.0,
+        frames_dir: Path | None = None,
     ) -> None:
         if not 0.0 < speed_scale <= 1.0:
             raise ValueError("speed_scale must be in (0, 1]")
         self.speed_scale = speed_scale
+        self.frames_dir = frames_dir
+        self._observations = 0
         self.arm = arm
         self.photo = photo
         self.calibrations = calibrations
@@ -278,7 +282,11 @@ class CellTools:
                 assert cal.base_from_camera is not None
                 pose = self.frames.to_world(cal.base_from_camera)
             cameras.append({"name": role, "rgb": rgb, "pose": se3(pose), "intrinsics": cal.camera_matrix.tolist()})
-        return {"cameras": cameras}
+        observation = {"cameras": cameras}
+        if self.frames_dir is not None:
+            self._observations += 1
+            save_frames(self.frames_dir, observation, prefix=f"{self._observations:02d}_")
+        return observation
 
     def forward_kinematics(self, joint_configs: list | None = None) -> dict[str, Any]:
         """The measured joints (the graphs only call it with ``joint_configs=[]``); re-measures the model offset."""
@@ -506,10 +514,10 @@ def pose_text(pose: dict) -> str:
     return f"xyz={np.round(m[:3, 3], 3).tolist()} rpy={np.round(rpy, 1).tolist()}"
 
 
-def save_frames(folder: Path, observation: dict) -> None:
-    """Write each camera of an observation as ``<role>.png`` (for the log)."""
+def save_frames(folder: Path, observation: dict, prefix: str = "") -> None:
+    """Write each camera of an observation as ``<prefix><role>.png`` (for the log)."""
     from PIL import Image
 
     folder.mkdir(parents=True, exist_ok=True)
     for cam in observation["cameras"]:
-        Image.fromarray(np.asarray(cam["rgb"], dtype=np.uint8)).save(folder / f"{cam['name']}.png")
+        Image.fromarray(np.asarray(cam["rgb"], dtype=np.uint8)).save(folder / f"{prefix}{cam['name']}.png")

@@ -462,7 +462,9 @@ def command_run(args: Args) -> Result:
             photo = stack.enter_context(cameras(ROLES, s.calibrations, args.mw))
             if args.start and not move_to_start(env, s, operator, args.home_joint_speed):
                 return Result("stopped", reason="start pose not reached")
-        tools = CellTools(arm, photo, s.calibrations, s.frames, s.guard, operator, args.speed_scale)
+        tools = CellTools(
+            arm, photo, s.calibrations, s.frames, s.guard, operator, args.speed_scale, frames_dir=s.log_dir / "frames"
+        )
         runner = Runner(
             s.graph_dir, tools, on_event=event_logger(s.log_dir), should_stop=operator.stopped, overrides=s.overrides
         )

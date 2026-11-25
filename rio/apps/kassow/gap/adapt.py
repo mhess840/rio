@@ -15,9 +15,9 @@ This module changes only how the masks are found; the pose fits, the plans and t
 package's. Probed on the real images: the text prompt "brown product box" finds the carton (score
 0.92), a point at 5 cm height finds the lowest wing (0.93).
 
-- :func:`carton_mask` asks SAM by text first and keeps the instance that lies inside the region
-  the carton can occupy (its outline over the whole tilt range); the package's own prompts are the
-  fallback, with the same check.
+- :func:`carton_mask` asks SAM by text only and keeps the instance that lies inside the region the
+  carton can occupy (its outline over the whole tilt range, grown by 3 cm). The package's point prompt
+  is no fallback: it returned the empty pocket (overview) and the foam stopper (wrist).
 - :func:`slot` is ``look_bay.py`` with prompt points at several heights on the wing and a check
   that the mask lies on the wing's design outline.
 """
@@ -37,6 +37,8 @@ MIN_SCORE = 0.6
 MIN_INSIDE = 0.6
 """Share of a mask that must lie in the region the object can occupy."""
 REGION_MARGIN_PX = 12
+REGION_MARGIN_M = 0.03
+"""The carton box is grown by this before it is projected: model error of the tray and the carton's rest."""
 WALL_PROMPT_Z = (0.05, 0.09, 0.13)
 """Heights on a wing (crate frame, m) to prompt at; the package uses 0.13 only."""
 
@@ -52,51 +54,48 @@ def _inside(mask: np.ndarray, region: np.ndarray) -> float:
 
 
 def carton_region(cam, calib, vision) -> np.ndarray:
-    """Pixels the carton can cover in ``cam``: its outline over the tilt range, widened by a margin."""
+    """Pixels the carton can cover in ``cam``: its outline over the tilt range, the box grown by ``REGION_MARGIN_M``.
+
+    The margin is in metres, so it means the same in the far overview view and in the close wrist view.
+    """
     region = np.zeros(cam.shape, dtype=bool)
+    half = np.asarray(vision.CARTON_HALF) + REGION_MARGIN_M
     for tilt in np.arange(calib.TILT_RANGE[0], calib.TILT_RANGE[1] + 1e-9, 2.0):
-        region |= cam.silhouette(calib.carton_pose(tilt), vision.CARTON_HALF)
-    return binary_dilation(region, iterations=REGION_MARGIN_PX)
+        region |= cam.silhouette(calib.carton_pose(tilt), half)
+    return region
 
 
 def carton_mask(rgb, cam, prior, name: str = "carton"):
-    """Drop-in for ``perception.carton_mask``: (mask, score) of the carton, text prompt first.
+    """Drop-in for ``perception.carton_mask``: (mask, score) of the carton, by text prompt only.
+
+    The package's point prompt is not used as a fallback: on the real cell it returned the tray's empty
+    pocket (overview) and the foam stopper behind the carton (wrist, 2026-11-24). ``refine.py`` keeps the
+    overview estimate when this raises; ``look.py`` stops the graph before any motion.
 
     Raises:
-        RuntimeError: No prompt gave a confident mask inside the carton's region.
+        RuntimeError: No text prompt gave a confident mask inside the carton's region.
     """
+    del prior
     perception, vision, calib, sam31 = _package()
     region = carton_region(cam, calib, vision)
     tried = []
     for query in CARTON_QUERIES:
-        for found in sam31.segment(rgb, query):
+        for k, found in enumerate(sam31.segment(rgb, query)):
             inside = _inside(found["mask"], region)
-            tried.append(f"{query!r} {found['score']:.2f}/{inside:.2f}")
+            tried.append(f"{query!r} #{k} {found['score']:.2f}/{inside:.2f}")
+            perception.save(f"{name}_candidate_{query.replace(' ', '_')}_{k}", rgb, [found["mask"]])
             if found["score"] >= MIN_SCORE and inside >= MIN_INSIDE:
                 perception.save(f"{name}_text", rgb, [found["mask"]])
                 logger.info("real-cell adapt: carton by text {!r} score {:.2f} inside {:.2f}", query, found["score"], inside)
                 return found["mask"], found["score"]
-    mask, score = _package_carton_mask(rgb, cam, prior, name)
-    inside = _inside(mask, region)
-    if score < MIN_SCORE or inside < MIN_INSIDE:
-        perception.save(f"{name}_REJECTED", rgb, [mask])
-        raise RuntimeError(f"no carton mask passed (text: {tried}; point/box: {score:.2f}/{inside:.2f})")
-    return mask, score
-
-
-_ORIGINAL: dict[str, Any] = {}
-
-
-def _package_carton_mask(rgb, cam, prior, name):
-    return _ORIGINAL["carton_mask"](rgb, cam, prior, name=name)
+    perception.save(f"{name}_MISSED", rgb, [region])
+    raise RuntimeError(f"no carton mask by text (score/inside: {tried or 'nothing found'})")
 
 
 def install() -> None:
     """Replace ``perception.carton_mask`` (used by ``look.py`` and ``refine.py``) by :func:`carton_mask`."""
     perception = sys.modules["perception"]
-    if perception.carton_mask is not carton_mask:
-        _ORIGINAL["carton_mask"] = perception.carton_mask
-        setattr(perception, "carton_mask", carton_mask)  # noqa: B010  (a module attribute)
+    setattr(perception, "carton_mask", carton_mask)  # noqa: B010  (a module attribute)
     logger.warning("REAL-CELL ADAPTATION active: carton by text prompt, bay walls by multi-height prompts")
 
 
