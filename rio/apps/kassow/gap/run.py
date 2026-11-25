@@ -112,6 +112,8 @@ class Args:
     """Keep-out radius from the jev camera to the arm's centre line (contact was at 0.19 m on 2026-11-16)."""
     jev_auto_color: bool = False
     """Leave the jev camera's auto exposure and white balance on instead of holding ``JEV_COLOR``."""
+    stop_after: str | None = None
+    """run: stop once this node has finished, e.g. ``grasp/refine`` (the arm stays at the pregrasp)."""
     record_video: bool = True
     """run: record all started cameras to ``video/<role>.mp4`` in the log folder."""
     adapt: bool = False
@@ -547,9 +549,18 @@ def command_run(args: Args) -> Result:
         tools = CellTools(
             arm, photo, s.calibrations, s.frames, s.guard, operator, args.speed_scale, frames_dir=s.log_dir / "frames"
         )
-        runner = Runner(
-            s.graph_dir, tools, on_event=event_logger(s.log_dir), should_stop=operator.stopped, overrides=s.overrides
-        )
+        log_event = event_logger(s.log_dir)
+        finished: set[str] = set()
+
+        def on_event(event: dict) -> None:
+            if event.get("event") in ("script_end", "subgraph_end"):
+                finished.add(str(event.get("node")))
+            log_event(event)
+
+        def should_stop() -> bool:
+            return operator.stopped() or (args.stop_after is not None and args.stop_after in finished)
+
+        runner = Runner(s.graph_dir, tools, on_event=on_event, should_stop=should_stop, overrides=s.overrides)
         result = runner.run(args.start_node)
     mode = "dry run " if args.dry_run else ""
     print(f"{mode}{result.status}: {result.reason} (log {s.log_dir})", flush=True)

@@ -314,7 +314,11 @@ class CellTools:
     # --- reading --------------------------------------------------------------
 
     def get_observation(self) -> dict[str, Any]:
-        """Every camera now: ``{"cameras": [{name, rgb, pose, intrinsics}]}`` in the twin's world."""
+        """Every camera now: ``{"cameras": [{name, rgb, pose, intrinsics}], "joint_config": q}`` in the twin's world.
+
+        ``joint_config`` holds the arm's 7 measured joints at the frames (the arm stands still while they are taken),
+        so the wrist frame can be tied to the exact arm pose.
+        """
         cameras = []
         for role, cal in self.calibrations.items():
             rgb = self.photo(role)
@@ -327,7 +331,7 @@ class CellTools:
                 assert cal.base_from_camera is not None
                 pose = self.frames.to_world(cal.base_from_camera)
             cameras.append({"name": role, "rgb": rgb, "pose": se3(pose), "intrinsics": cal.camera_matrix.tolist()})
-        observation = {"cameras": cameras}
+        observation = {"cameras": cameras, "joint_config": np.asarray(self.arm.joints(), dtype=float).round(5).tolist()}
         if self.frames_dir is not None:
             self._observations += 1
             save_frames(self.frames_dir, observation, prefix=f"{self._observations:02d}_")
