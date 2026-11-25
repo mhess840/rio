@@ -37,7 +37,10 @@ MESHES_AT = 0x7D08
 VERTEX_BYTES = 14
 # Each link entry is followed by two empty ones in the files seen so far.
 ENTRY_STRIDE = 3
-MAX_FRAME_DEVIATION = 1e-6
+# The packaged URDF carries the arm's kinematic calibration while RoboDK's DH rows are
+# nominal, so the two differ by up to ~0.017 (about 1 deg / 17 mm per matrix entry); a
+# wrong DH chain (e.g. 10 % off in d) differs by ~0.2.
+MAX_FRAME_DEVIATION = 0.05
 
 
 def default_mesh_path() -> Path:
