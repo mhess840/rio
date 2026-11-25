@@ -57,7 +57,17 @@ from .cell import (
     pose_text,
     world_point,
 )
-from .twin import Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
+from .twin import (
+    ADAPTER_PLATE_M,
+    REAL_TCP_OFFSET_M,
+    TCP_OFFSET_M,
+    Frames,
+    changed_sources,
+    kassow_task_module,
+    package_dir,
+    scene_data,
+    se3,
+)
 from .workflow import Result, Runner, install_shims
 
 ROLES = ("wrist", "overview", "jev")
@@ -145,6 +155,15 @@ def setup(args: Args) -> Setup:
         adapt.install()
         overrides = adapt.overrides()
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
+    # The package's arm model places the TCP 0.19 m out from a flange without adapter; the real AG95 sits on a
+    # plate, so the same TCP is further out. Set before the first kassow(): the model is cached.
+    kin_module.TCP_OFFSET = np.array([0.0, 0.0, REAL_TCP_OFFSET_M])
+    logger.info(
+        "TCP {:.3f} m along the flange (twin {:.3f} m + adapter plate {:.3f} m)",
+        REAL_TCP_OFFSET_M,
+        TCP_OFFSET_M,
+        ADAPTER_PLATE_M,
+    )
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
     frames = Frames.from_scene(scene)

@@ -38,6 +38,13 @@ DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap
 TCP_OFFSET_M = 0.19
 """Twin TCP (AG95 pads) along the flange's z axis, ``GripperSpec(tcp_offset=(0, 0, .19))`` in ``scene.py``."""
 
+ADAPTER_PLATE_M = 0.022
+"""The plate between the real Kassow flange and the AG95 (user, 2026-11-25). The twin mounts the gripper
+without one (``scene.json``: "no adapter"), so on the real arm every pad sits this much further out."""
+
+REAL_TCP_OFFSET_M = TCP_OFFSET_M + ADAPTER_PLATE_M
+"""The same TCP (between the AG95 pads) along the real flange's z axis."""
+
 JAW_STROKE_M = 0.095
 """AG95 jaw distance at opening 1.0; the twin's gripper ``span``."""
 
@@ -151,10 +158,10 @@ class Frames:
         return self.world_from_base @ base_from_flange
 
     def world_tcp(self, eef_pose: np.ndarray) -> np.ndarray:
-        """``4 x 4`` twin TCP pose in the world from the controller's flange pose6."""
+        """``4 x 4`` TCP pose (between the pads) in the world from the controller's flange pose6."""
         flange = self.world_from_flange(eef_pose)
         tcp = flange.copy()
-        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, REAL_TCP_OFFSET_M]
         return tcp
 
     def to_world(self, base_from_x: np.ndarray) -> np.ndarray:
