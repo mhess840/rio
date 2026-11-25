@@ -71,6 +71,8 @@ from .twin import (
 )
 from .workflow import Result, Runner, install_shims
 
+MINIMAL_FLOOR_CLEARANCE_M = 0.02
+"""``--guard minimal``: the TCP's floor above the table, as in the package's ``real/connector.py``."""
 ROLES = ("wrist", "overview", "jev")
 CAMERA_ADDRS = {"wrist": "127.0.0.1:5150", "overview": "127.0.0.1:5151", "jev": "127.0.0.1:5152"}
 CAMERA_FPS = {"wrist": 15, "overview": 15, "jev": 6}  # jev is on USB 2 (``experiments.jev_camera``)
@@ -111,6 +113,11 @@ class Args:
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
     home_joint_speed: float = 0.15
     """Fastest joint speed of the start moveJ, rad/s."""
+    guard: Literal["rio", "minimal"] = "rio"
+    """Path checks before every motion. ``rio``: start gap, joint limits and speed, 30 mm floor, jev camera
+    keep-out, 15 mm finger clearance to the tray, per-path joint travel. ``minimal``: only what the policy's own
+    real-robot connector checks (start gap, joint limits, speed, TCP 20 mm above the table); joint speed stays at
+    the cell's servo limit of 0.6 rad/s."""
     camera_clearance_m: float = CAMERA_CLEARANCE_M
     """Keep-out radius from the jev camera to the arm's centre line (contact was at 0.19 m on 2026-11-16)."""
     jev_auto_color: bool = False
@@ -185,7 +192,16 @@ def setup(args: Args) -> Setup:
     import calib  # ty: ignore[unresolved-import]  # the package's; its tray walls are already in the world frame
 
     obstacles = [(np.asarray(xf[:3], dtype=float), np.asarray(half, dtype=float)) for xf, half in calib.tray_walls()]
-    guard = Guard(kin, keep_out, floor_z=frames.table_height_m + FLOOR_CLEARANCE_M, obstacles=obstacles)
+    if args.guard == "rio":
+        guard = Guard(kin, keep_out, floor_z=frames.table_height_m + FLOOR_CLEARANCE_M, obstacles=obstacles)
+    else:  # the package's own real-robot checks (real/connector.py): start gap, joint limits, speed, 20 mm floor
+        guard = Guard(
+            kin,
+            [],
+            floor_z=frames.table_height_m + MINIMAL_FLOOR_CLEARANCE_M,
+            max_travel=np.full(7, np.inf),
+        )
+        logger.warning("guard minimal: no jev keep-out, no finger clearance, no per-path travel limit")
     logger.add(log_dir / "run.log", level="INFO")
     logger.info("package {} graph {} log {}", folder, args.graph, log_dir)
     return Setup(folder, graph_dir, frames, calibrations, overrides, kin, start_q, guard, log_dir)
@@ -542,6 +558,7 @@ def command_run(args: Args) -> Result:
             "world_from_base": s.frames.world_from_base,
             "table_height_m": s.frames.table_height_m,
             "camera_clearance_m": args.camera_clearance_m,
+            "guard": args.guard,
         },
     )
     operator = Operator(auto=args.dry_run)
