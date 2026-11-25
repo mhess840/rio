@@ -96,6 +96,29 @@ def corrected_kin_class(base: Any) -> Any:
     return CorrectedKassow
 
 
+FINGER_CLEARANCE_M = 0.015
+"""A path is refused when a finger comes closer than this to a tray wall in the model (run 2: a finger caught
+the tray's rim during the reach, 2026-11-24)."""
+
+
+def FINGER_POINTS(opening: float) -> np.ndarray:
+    """Points on both AG95 fingers in the TCP frame (jaws along y, approach along z) for ``opening`` (0..1).
+
+    Inner pad faces at +-half the jaw distance, the finger body 12 mm behind them; along x the pad width
+    (21 mm); along z from 20 mm behind the TCP to the fingertip, 17 mm beyond it (pad depth 34 mm).
+    """
+    half = 0.5 * float(np.clip(opening, 0.0, 1.0)) * JAW_STROKE_M
+    return np.array(
+        [
+            [x, s * (half + d), z]
+            for s in (-1.0, 1.0)
+            for d in (0.0, 0.012)
+            for x in (-0.0105, 0.0105)
+            for z in (-0.02, 0.0, 0.017)
+        ]
+    )
+
+
 class Arm(Protocol):
     """The arm and gripper under the tools."""
 
@@ -124,9 +147,14 @@ class Guard:
     keep_out: list[tuple[np.ndarray, float]]
     floor_z: float
     max_travel: np.ndarray = field(default_factory=lambda: MAX_TRAVEL_RAD.copy())
+    obstacles: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
+    """Axis-aligned boxes (world centre, half extents) the fingers keep ``FINGER_CLEARANCE_M`` from: the tray walls."""
 
-    def problems(self, path: np.ndarray, q_now: np.ndarray, dt: float) -> list[str]:
-        """Every reason not to run ``path`` (rows of 7 joint angles, spaced ``dt``) from ``q_now``."""
+    def problems(self, path: np.ndarray, q_now: np.ndarray, dt: float, opening: float | None = None) -> list[str]:
+        """Every reason not to run ``path`` (rows of 7 joint angles, spaced ``dt``) from ``q_now``.
+
+        ``opening`` (AG95, 0..1) places the fingers for the obstacle check; None skips it.
+        """
         out = []
         if path.ndim != 2 or path.shape[1] != 7 or not np.isfinite(path).all():
             return ["the path is not a finite N x 7 array"]
@@ -156,7 +184,22 @@ class Guard:
             out.append(f"passes {-1000 * worst_clear:.0f} mm inside a camera keep-out")
         if worst_z < self.floor_z:
             out.append(f"TCP goes down to z={worst_z:.3f} m (floor {self.floor_z:.3f})")
+        if opening is not None and self.obstacles:
+            clear = min(self.finger_clearance(q, opening) for q in [*path[:: max(1, len(path) // 40)], path[-1]])
+            if clear < FINGER_CLEARANCE_M:
+                out.append(f"a finger comes {1000 * clear:.0f} mm from a tray wall (limit {1000 * FINGER_CLEARANCE_M:.0f})")
         return out
+
+    def finger_clearance(self, q: np.ndarray, opening: float) -> float:
+        """Smallest distance from the AG95 fingers at ``q`` to an obstacle box (0 inside one)."""
+        p, r = self.kin.tcp(q)
+        rot = r.as_matrix()
+        points = p + FINGER_POINTS(opening) @ rot.T
+        best = np.inf
+        for centre, half in self.obstacles:
+            gap = np.maximum(np.abs(points - centre) - half, 0.0)
+            best = min(best, float(np.min(np.linalg.norm(gap, axis=1))))
+        return best
 
     def chain(self, q: np.ndarray) -> np.ndarray:
         """World positions of the arm's body origins from base to flange, then the TCP."""
@@ -246,6 +289,8 @@ class CellTools:
         self.speed_scale = speed_scale
         self.frames_dir = frames_dir
         self._observations = 0
+        self.opening_cmd: float | None = None
+        """Last commanded AG95 opening; the finger check uses it."""
         self.arm = arm
         self.photo = photo
         self.calibrations = calibrations
@@ -339,7 +384,9 @@ class CellTools:
         path = np.asarray([w["positions"] for w in trajectory["waypoints"]], dtype=float)
         q_now = self.arm.joints()
         dt = CONTROL_DT_S / self.speed_scale
-        problems = self.guard.problems(path, q_now, dt)
+        if self.opening_cmd is None:
+            self.opening_cmd = float(self.arm.opening())
+        problems = self.guard.problems(path, q_now, dt, opening=self.opening_cmd)
         if problems:
             raise RuntimeError("path refused: " + "; ".join(problems))
         start = self.guard.chain(q_now)[-1]
@@ -373,6 +420,7 @@ class CellTools:
         wait = max(GRIPPER_SETTLE_S, (ramp_steps + settle_steps) * CONTROL_DT_S)
         print(f"    gripper -> opening {opening:.2f} ({1000 * opening * JAW_STROKE_M:.0f} mm)", flush=True)
         self.arm.set_opening(opening, wait)
+        self.opening_cmd = opening
         return {"opening": opening}
 
 

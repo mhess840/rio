@@ -210,3 +210,12 @@ def test_fixture_shift_from_tape_measures():
     assert shift.tray.floor_z == pytest.approx(0.0254, abs=1e-3)
     assert shift.tray.rim_y == pytest.approx(-0.0635 + 0.04395, abs=1e-3)
     assert shift.crate_tilt_deg == pytest.approx(16.4, abs=0.05)
+
+
+def test_finger_points_follow_the_opening():
+    from rio.apps.kassow.gap.cell import FINGER_POINTS
+
+    wide, narrow = FINGER_POINTS(0.66), FINGER_POINTS(0.4)
+    assert np.max(np.abs(wide[:, 1])) == pytest.approx(0.5 * 0.66 * 0.095 + 0.012)
+    assert np.max(np.abs(narrow[:, 1])) < np.max(np.abs(wide[:, 1]))
+    assert np.max(wide[:, 2]) == pytest.approx(0.017)

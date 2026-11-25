@@ -71,9 +71,13 @@ DEMO_START_OPENING = 0.66
 class Args:
     """GaP graph rollout on the Kassow cell."""
 
-    command: tyro.conf.Positional[Literal["check", "aim", "look", "run"]] = "check"
+    command: tyro.conf.Positional[Literal["check", "aim", "look", "run", "retract"]] = "check"
     """check: offline plan. aim: turn the jev camera to the twin's view. look: fixed cameras + SAM, no arm.
     run: the graph."""
+    clear_alarms: bool = False
+    """Clear recoverable KORD alarms when the arm connects (after a protective stop the operator has checked)."""
+    retract_m: float = 0.06
+    """retract: how far to pull the TCP back along its tool axis (out of a grasp it got stuck in)."""
     jev_tilt_deg: float = -10.0
     """aim: the twin's turn of the jev camera about its optical x axis (``KASSOW_JEV_TILT_DEG``)."""
     no_window: bool = False
@@ -149,7 +153,7 @@ def setup(args: Args) -> Setup:
 
         del perception
         adapt.install()
-        overrides = dict(adapt.OVERRIDES)
+        overrides = adapt.overrides()
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
@@ -157,7 +161,10 @@ def setup(args: Args) -> Setup:
     calibrations = _calibrations(scene)
     start_q = _demo_start(folder)
     keep_out = [(world_point(frames, calibrations["jev"]), CAMERA_CLEARANCE_M)]
-    guard = Guard(kin, keep_out, floor_z=frames.table_height_m + FLOOR_CLEARANCE_M)
+    import calib  # ty: ignore[unresolved-import]  # the package's; its tray walls are already in the world frame
+
+    obstacles = [(np.asarray(xf[:3], dtype=float), np.asarray(half, dtype=float)) for xf, half in calib.tray_walls()]
+    guard = Guard(kin, keep_out, floor_z=frames.table_height_m + FLOOR_CLEARANCE_M, obstacles=obstacles)
     logger.add(log_dir / "run.log", level="INFO")
     logger.info("package {} graph {} log {}", folder, args.graph, log_dir)
     return Setup(folder, graph_dir, frames, calibrations, overrides, kin, start_q, guard, log_dir)
@@ -424,6 +431,32 @@ def command_aim(args: Args) -> bool:
     return True
 
 
+def command_retract(args: Args) -> bool:
+    """Pull the TCP straight back along its own tool axis by ``retract_m``, slowly, after a check and approval."""
+    from .cell import LiveArm
+    from .twin import from_se3
+    from .workflow import NodeContext, load_script
+
+    s = setup(args)
+    operator = Operator()
+    move_line = load_script(s.graph_dir / "scripts" / "move_line.py")
+    with live_env(args) as env:
+        tools = CellTools(LiveArm(env, s.frames), lambda role: None, s.calibrations, s.frames, s.guard, operator, 1.0)
+        tools.forward_kinematics([])
+        tcp = from_se3(tools.get_ee_pose()["pose"])
+        target = tcp.copy()
+        target[:3, 3] = tcp[:3, 3] - args.retract_m * tcp[:3, :3] @ [0.0, 0.0, 1.0]
+        logger.info(
+            "retract {:.0f} mm along -tool z: {} -> {}",
+            1000 * args.retract_m,
+            np.round(tcp[:3, 3], 3).tolist(),
+            np.round(target[:3, 3], 3).tolist(),
+        )
+        out = move_line(NodeContext(tools, "retract"), target=se3(target), speed_mps=0.02)
+    print(f"retract: {out}")
+    return bool(out.get("reached"))
+
+
 def command_look(args: Args) -> bool:
     """Fixed cameras and SAM 3.1, no arm: the carton from the overview, bay 1 from the jev camera, then the plan."""
     s = setup(args)
@@ -490,6 +523,7 @@ def live_env(args: Args) -> Generator:
     station.recorder = None
     station.arm_cfg.robot_controller = "joint_vel"
     station.arm_cfg.max_joint_accel = JOINT_MAX_ACCEL
+    station.arm_cfg.clear_alarms_on_start = args.clear_alarms
     servers, _, env = make_env(station)
     with ServerManager(args.mw, list(servers.values())), env:
         yield env
@@ -524,6 +558,8 @@ def main(args: Args) -> None:
         ok = command_check(args)
     elif args.command == "aim":
         ok = command_aim(args)
+    elif args.command == "retract":
+        ok = command_retract(args)
     elif args.command == "look":
         ok = command_look(args)
     else:

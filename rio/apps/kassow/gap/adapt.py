@@ -11,9 +11,10 @@ On the real images of 2026-11-24 the unchanged ``insert_v2`` perception fails be
 - ``look_bay.py`` prompts each wing at the top of an upright panel; the real wings lean, and the
   point falls next to the lowest one.
 
-This module changes only how the masks are found; the pose fits, the plans and the motions are the
-package's. Probed on the real images: the text prompt "brown product box" finds the carton (score
-0.92), a point at 5 cm height finds the lowest wing (0.93).
+This module changes how the masks are found and, since run 2 (a finger caught the tray's rim), where
+the carton is pinched and how wide the jaws open; the pose fits and the motions are the package's.
+Probed on the real images: the text prompt "brown product box" finds the carton (score 0.92), a point
+at 5 cm height finds the lowest wing (0.93).
 
 - :func:`carton_mask` asks SAM by text only and keeps the instance that lies inside the region the
   carton can occupy (its outline over the whole tilt range, grown by 3 cm). The package's point prompt
@@ -96,7 +97,7 @@ def install() -> None:
     """Replace ``perception.carton_mask`` (used by ``look.py`` and ``refine.py``) by :func:`carton_mask`."""
     perception = sys.modules["perception"]
     setattr(perception, "carton_mask", carton_mask)  # noqa: B010  (a module attribute)
-    logger.warning("REAL-CELL ADAPTATION active: carton by text prompt, bay walls by multi-height prompts")
+    logger.warning("REAL-CELL ADAPTATION active: carton by text prompt, bay walls by multi-height prompts, higher grasp")
 
 
 def slot(ctx, space: int = 1) -> dict:
@@ -138,5 +139,42 @@ def slot(ctx, space: int = 1) -> dict:
     return {"goal": perception.se3(np.r_[gp, gr.as_quat()]), "normal": {"x": n[0], "y": n[1], "z": n[2]}, "walls": report}
 
 
-OVERRIDES = {"insert/slot": slot}
-"""Script nodes the adaptation replaces, by node path."""
+GRASP_BELOW_TOP_M = 0.004
+"""The pinch's TCP below the carton's top edge. The package's grasp (``plan_grasp.GRASP``) is 18 mm below it;
+in run 2 (2026-11-24) the lower finger then caught the tray's front rim."""
+OPEN_WIDTH_M = 0.040
+"""Jaw distance for the approach. The package opens to 63 mm (``fraction_closed`` 0.34) for a 24 mm carton,
+which puts the lower jaw 17 mm below the TCP on the tilted approach."""
+
+
+def raise_grasp() -> Any:
+    """Move ``plan_grasp.GRASP`` up the carton so the TCP is ``GRASP_BELOW_TOP_M`` under the top edge.
+
+    ``plan_insert.py`` imports ``GRASP`` from the same module, so the insertion keeps using the carton's
+    real place in the hand. Returns the patched module.
+    """
+    import plan_grasp  # ty: ignore[unresolved-import]  # the package's, from the scripts folder
+
+    perception, vision, _, _ = _package()
+    del perception
+    position, quat = plan_grasp.GRASP
+    top = float(vision.CARTON_HALF[2])
+    plan_grasp.GRASP = ([position[0], position[1], top - GRASP_BELOW_TOP_M], quat)
+    logger.warning(
+        "real-cell adapt: grasp {:.1f} mm below the top edge (package: {:.1f} mm), approach opening {:.0f} mm",
+        1000 * GRASP_BELOW_TOP_M,
+        1000 * (top - position[2]),
+        1000 * OPEN_WIDTH_M,
+    )
+    return plan_grasp
+
+
+def overrides() -> dict[str, Any]:
+    """Node overrides of the adaptation, by node path (call after :func:`install`)."""
+    plan_grasp = raise_grasp()
+    return {
+        "insert/slot": slot,
+        "grasp/plan_coarse": plan_grasp.run,
+        "grasp/plan": plan_grasp.run,
+        "grasp/open": {"width_m": OPEN_WIDTH_M, "settle_steps": 10},
+    }

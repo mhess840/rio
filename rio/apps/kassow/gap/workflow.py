@@ -120,7 +120,8 @@ class Runner:
         call_tool: The cell's tools.
         on_event: Receives every event (log, terminal).
         should_stop: Polled before every node; True stops the run.
-        overrides: Script nodes to run with another ``run(ctx, **inputs)``, by node path (``insert/slot``).
+        overrides: By node path (``insert/slot``): a callable runs a script node instead of its file
+            (``run(ctx, **inputs)``); a dict replaces a tool node's inputs.
     """
 
     def __init__(
@@ -130,7 +131,7 @@ class Runner:
         *,
         on_event: Callable[[Event], None] | None = None,
         should_stop: Callable[[], bool] | None = None,
-        overrides: dict[str, Callable[..., Any]] | None = None,
+        overrides: dict[str, Any] | None = None,
     ) -> None:
         self.overrides = dict(overrides or {})
         self.graph_dir = Path(graph_dir)
@@ -232,6 +233,9 @@ class Runner:
             return self._subgraph(node, path)
         inputs = resolve(node.get("inputs") or {}, outputs)
         if kind == "tool":
+            if isinstance(self.overrides.get(path), dict):
+                inputs = dict(self.overrides[path])
+                self._emit("override", path, inputs=inputs)
             return self._timed(path, "tool", str(node["tool"]), inputs, lambda: self.call_tool(node["tool"], inputs))
         if kind == "script":
             script = self.graph_dir / node["script"]
