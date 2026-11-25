@@ -113,10 +113,10 @@
                       <body name="left_finger" pos="0.055 0 0" quat="0.924908 0 0.380191 0" gravcomp="1">
                         <inertial pos="-0.0193318 0.00875 0.0203744" quat="0.692932 -0.140875 -0.140875 0.692932" mass="0.0831278" diaginertia="2.03681e-05 1.9782e-05 4.58603e-06" />
                         <joint name="left_finger_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 1 0" />
-                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
-                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
-                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
-                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
                       </body>
                     </body>
                     <body name="right_inner_knuckle" pos="-0.0254 -0.016 0.12786" quat="0.652549 0.272359 0.272359 -0.652549" gravcomp="1">
@@ -133,10 +133,10 @@
                       <body name="right_finger" pos="0.055 0 0" quat="0.924908 0 0.380191 0" gravcomp="1">
                         <inertial pos="-0.0193318 0.00875 0.0203744" quat="0.692932 -0.140875 -0.140875 0.692932" mass="0.0831278" diaginertia="2.03681e-05 1.9782e-05 4.58603e-06" />
                         <joint name="right_finger_joint" range="-0.01 0.94" actuatorfrcrange="-50 50" axis="0 1 0" />
-                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
-                        <geom pos="-0.091673 0.00875 -0.098336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
-                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
-                        <geom pos="-0.091673 0.00875 -0.098336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.1 0.1 0.1 1" density="0" mesh="finger" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" quat="1 0 0 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="finger_collision" group="3" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="finger_pad" />
+                        <geom pos="-0.0916730588 0.00875 -0.068336" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="finger_pad_collision" group="3" friction=".9 .005 .001" />
                       </body>
                     </body>
                     <geom type="box" name="wrist_camera_housing" size="0.045 0.0125 0.012" pos="-0.08049259793941912 0.0 0.012856370972767412" quat="0.7116268616981795 -0.04892499049162473 0.050546990176395606 -0.6990268641469383" rgba="0.69 0.7 0.69 1" group="1" contype="0" conaffinity="0" density="0" />

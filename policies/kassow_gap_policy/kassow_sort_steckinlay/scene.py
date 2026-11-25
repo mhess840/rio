@@ -23,7 +23,7 @@ if 'dh_ag95' not in list_grippers():
         follower_names=('left_finger_joint','right_finger_joint','left_inner_knuckle_joint',
                         'right_inner_knuckle_joint','right_outer_knuckle_joint'),
         finger_open_q=(0.,),finger_closed_q=(.93,),linear_travel=False,span=.095,
-        tcp_offset=(0,0,.212),finger_bodies=(('left_finger',),('right_finger',)),
+        tcp_offset=(0,0,.242),finger_bodies=(('left_finger',),('right_finger',)),
         pad_thickness=.012,pad_depth=.034,pad_half_span=.0105))
 scene = rss.Scene(cell='kassow_table',name='Kassow KR1018 • loses Steckinlay',physics=rss.replace(rss.MUJOCO_500HZ,substeps=40,collision=rss.replace(rss.MUJOCO_500HZ.collision,rigid_gap=.00025)))
 robot_data = data['robot']

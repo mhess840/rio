@@ -2,7 +2,7 @@
 
 Tools: robot.forward_kinematics, robot.get_ee_pose, robot.execute_trajectory, robot.set_grip,
 robot.get_gripper, robot.get_observation. Same inputs and outputs as in the simulation, so the graph runs
-unchanged. Kinematics, TCP (kin.TCP_OFFSET: 0.212 m along the flange z, AG95 + 22 mm spacer) and the robot's mount come from the twin
+unchanged. Kinematics, TCP (kin.TCP_OFFSET: 0.242 m along the flange z: AG95 + 22 mm spacer + 30 mm longer real fingers) and the robot's mount come from the twin
 (``gap/graphs/insert_v2/scripts/kin.py``, ``assets/scene.json``), cameras from ``assets/scene.json``.
 
 Safety, before any motion reaches the backend:

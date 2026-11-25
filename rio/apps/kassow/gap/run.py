@@ -166,7 +166,7 @@ def setup(args: Args) -> Setup:
         overrides = adapt.overrides()
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
     if not np.isclose(float(kin_module.TCP_OFFSET[2]), TCP_OFFSET_M):
-        raise SystemExit(f"package TCP {kin_module.TCP_OFFSET[2]} m, the cell's is {TCP_OFFSET_M} m (AG95 on a 22 mm spacer)")
+        raise SystemExit(f"package TCP {kin_module.TCP_OFFSET[2]} m, the cell's is {TCP_OFFSET_M} m (twin.TCP_OFFSET_M)")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
     frames = Frames.from_scene(scene)

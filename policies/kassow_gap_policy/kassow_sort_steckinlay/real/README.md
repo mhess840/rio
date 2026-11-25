@@ -11,6 +11,18 @@ auf dem echten Kassow KR1018 mit dem AG95 laufen. Der Graph bleibt unverändert.
 | `run_real.py` | der Startbefehl: Trockenlauf, langsam mit Bestätigung, normal |
 | `sim_backend.py` | Ersatz-Backend auf dem Twin, zum Testen ohne Hardware |
 
+## Ablauf des Graphen (Stand 2026-11-25, 4. Version)
+
+1. `look`: Overview-Bild, grobe Neigung.
+2. `open`, dann `view_pose` + `approach`: Der Arm fährt zur **Blickpose** seitlich über der Schale (TCP etwa
+   45 cm von der Schachtel, 60° von oben). Von dort sieht die Wrist-Kamera die große Fläche der Schachtel ganz.
+3. `refine`: Die Neigung wird aus diesem Wrist-Bild bestimmt.
+4. `plan`, `to_pregrasp`, `above`, `reach`, `close`, `pull`, `lift`, `check`: wie bisher.
+
+**Neu für rio:** Die Fahrt von Home zur Blickpose und von dort zur Vorgreifpose ist eine größere Bewegung
+(bis etwa 1,7 rad an einem Gelenk). Die erste Fahrt bitte langsam und mit Bestätigung, und auf Kiste und
+Kamerakabel achten.
+
 ## 1. Das Backend schreiben
 
 Lege eine Datei an, z. B. `real/my_kassow.py`, mit einer Unterklasse von `KassowBackend`:
@@ -40,11 +52,13 @@ class MyKassow(KassowBackend):
 
 ## 2. Vor dem ersten Start prüfen
 
-1. **TCP und Abstandshalter (erledigt, 2026-11-25).** Zwischen Flansch und AG95 sitzen 17 mm Abstandshalter
-   und 5 mm Kamerahalter. Der TCP liegt damit **212 mm vor dem Flansch** (`kin.py`, `TCP_OFFSET`), und der
-   Greifer sitzt im Modell 22 mm weiter vorn. Mit den alten 190 mm fuhr der Greifer genau diese 22 mm zu tief.
-   Die Sim zeigt dann bei 33° dieselbe Berührung am Schalenrand wie der echte Versuch. Ändert sich der
-   Aufbau am Flansch, musst du `TCP_OFFSET` und `assets/kr1018.xml` (`ag95_spacer`) anpassen.
+1. **TCP, Abstandshalter und Finger (2026-11-25).** Zwischen Flansch und AG95 sitzen 17 mm Abstandshalter
+   und 5 mm Kamerahalter, und die echten Finger sind etwa 30 mm länger als das Standardmodell (eure Messung:
+   9 Zoll + 3 mm offen bis 10 Zoll + 3 mm zu). Der TCP liegt damit **242 mm vor dem Flansch** (`kin.py`, `TCP_OFFSET`). Im Modell sitzt der Greifer 22 mm weiter vorn, und die Finger sind 30 mm
+   länger. Mit dem alten TCP (190 bzw. 212 mm) fuhr der Greifer entsprechend zu tief. Die 242 mm setzen
+   voraus, dass auch die Pads 30 mm weiter vorn sitzen. Das bestätigt die Pad-Messung aus
+   `TILT_DATA_REQUEST.md`. Ändert sich der Aufbau am Flansch, musst du `TCP_OFFSET` und `assets/kr1018.xml`
+   (`ag95_spacer`, Fingerverlängerung über `run/apply_finger_extension.py`) anpassen.
 2. **Lage des Roboters.** `assets/scene.json` → `robot.base_pose_work_surface`. Die Lage ist kalibriert,
    bei einem Umbau muss sie neu gemessen werden.
 3. **Kinematik.** Das Modell nutzt die Kinematik-Kalibrierung eures Roboters (Kassow kincal, RUID 3726823544).

@@ -1,4 +1,7 @@
-"""The carton's pose from two views: the overview mask taken by look.py, and the wrist camera now, at the pregrasp."""
+"""The carton's tilt from the wrist camera at the view pose (view_pose.py), which sees the carton's large face whole.
+
+The wrist view alone decides when its silhouette fits well (IoU >= WRIST_IOU); otherwise both views are fitted
+together, and a result more than MAX_DISAGREE_DEG from the overview is not taken (the overview estimate stays)."""
 import sys
 from pathlib import Path
 from typing import TypedDict
@@ -10,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import perception as P  # noqa: E402
 
 MAX_DISAGREE_DEG = 5.0  # the tilt the task needs (user, 2026-11-25)
+WRIST_IOU = 0.6  # the wrist view alone is trusted from this silhouette fit on
 
 
 class Output(TypedDict):
@@ -35,6 +39,10 @@ def run(ctx: NodeContext, coarse: dict, coarse_tilt: float = 0.0) -> Output:
     ocam = P.vision.Camera({"position": dict(zip("xyz", ov[:3])), "rotation": dict(zip("xyzw", ov[3:7]))},
                            ov[7:].reshape(3, 3), wmask.shape)
     omask = np.load(P.DEBUG / "look_overview_mask0.npy")
+    wt, wxf, wiou = P.vision.fit_tilt([(wcam, wmask)], P.calib.carton_pose, P.calib.TILT_RANGE,
+                                      occluders=P.calib.tray_walls())
+    if wiou >= WRIST_IOU:
+        return {"carton": P.se3(wxf), "tilt_deg": round(wt, 2), "score": float(score), "iou": float(wiou), "used_wrist": True}
     tilt, xf, iou = P.vision.fit_tilt([(ocam, omask), (wcam, wmask)], P.calib.carton_pose, P.calib.TILT_RANGE,
                                       occluders=P.calib.tray_walls())
     if abs(tilt - float(coarse_tilt)) > MAX_DISAGREE_DEG:

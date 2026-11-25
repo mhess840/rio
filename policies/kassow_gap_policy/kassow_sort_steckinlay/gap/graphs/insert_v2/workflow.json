@@ -3,7 +3,7 @@
  "meta": {
   "name": "insert_v2",
   "observation_mode": "on_demand",
-  "description": "Unprivileged: the carton and bay 1 from RGB only (SAM 3.1 + calibrated silhouette fits), no depth, no simulator state. Pull the fan carton out by its upper edge and insert it upright into bay 1."
+  "description": "Unprivileged: the carton and bay 1 from RGB only (SAM 3.1 + calibrated silhouette fits), no depth, no simulator state. Pull the fan carton out by its upper edge and insert it upright into bay 1. The wrist camera measures the carton's tilt from a fixed view pose at the side of the tray before the pregrasp (2026-11-25)."
  },
  "nodes": {
   "grasp": {
@@ -78,7 +78,7 @@
      "script": "scripts/move_line.py",
      "inputs": {
       "target": {
-       "$ref": "plan_coarse.pregrasp"
+       "$ref": "view_pose.view"
       }
      }
     },
@@ -156,6 +156,20 @@
     },
     "held": {
      "type": "noop"
+    },
+    "view_pose": {
+     "type": "script",
+     "script": "scripts/view_pose.py",
+     "inputs": {}
+    },
+    "to_pregrasp": {
+     "type": "script",
+     "script": "scripts/move_line.py",
+     "inputs": {
+      "target": {
+       "$ref": "plan.pregrasp"
+      }
+     }
     }
    },
    "edges": [
@@ -172,20 +186,12 @@
      "open"
     ],
     [
-     "open",
-     "approach"
-    ],
-    [
      "approach",
      "refine"
     ],
     [
      "refine",
      "plan"
-    ],
-    [
-     "plan",
-     "above"
     ],
     [
      "above",
@@ -214,6 +220,22 @@
     [
      "held",
      "END"
+    ],
+    [
+     "open",
+     "view_pose"
+    ],
+    [
+     "view_pose",
+     "approach"
+    ],
+    [
+     "plan",
+     "to_pregrasp"
+    ],
+    [
+     "to_pregrasp",
+     "above"
     ]
    ],
    "conditional_edges": {},

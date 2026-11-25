@@ -35,10 +35,11 @@ from scipy.spatial.transform import Rotation
 DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy" / "kassow_sort_steckinlay"
 """The repo copy of the package's twin folder, used unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
 
-TCP_OFFSET_M = 0.212
-"""TCP (between the AG95 pads) along the flange's z axis: the AG95's 0.19 m plus the 22 mm spacer under it
-(17 mm standoffs + 5 mm camera bracket). The package's ``kin.TCP_OFFSET`` and ``scene.py`` say the same since
-2026-11-25 13:10; the earlier package (0.19 m, "no adapter") put every line 22 mm deeper on the real arm."""
+TCP_OFFSET_M = 0.242
+"""TCP (between the AG95 pads) along the flange's z axis: the AG95's 0.19 m, the 22 mm spacer under it
+(17 mm standoffs + 5 mm camera bracket) and the real fingers' extra 30 mm (fingertips measured at 245 mm from
+the flange, 2026-11-25). The package's ``kin.TCP_OFFSET`` and ``scene.py`` say the same since its 4th version
+(15:06); the pad position itself is still to be confirmed by measuring the pads."""
 
 JAW_STROKE_M = 0.095
 """AG95 jaw distance at opening 1.0; the twin's gripper ``span``."""
@@ -86,10 +87,10 @@ _CARTON_HALF = (0.1016, 0.012, 0.0762)
 _CARTON_YAW_DEG = -1.45
 
 KNOWN_SOURCES = {
-    "scene.py": "ce2fd56ea03ccf7e",
+    "scene.py": "a4cb32ec1cb394c2",
     "gap/kassow_task.py": "e621508c98a34b68",
     "gap/calib.py": "9fa292b65d321ece",
-    "assets/scene.json": "0caee5e657ba2112",
+    "assets/scene.json": "e7aff903560ca021",
 }
 """First 16 hex digits of the SHA-256 of the package files the numbers above come from."""
 
