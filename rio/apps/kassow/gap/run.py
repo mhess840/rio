@@ -106,6 +106,8 @@ class Args:
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
     home_joint_speed: float = 0.15
     """Fastest joint speed of the start moveJ, rad/s."""
+    camera_clearance_m: float = CAMERA_CLEARANCE_M
+    """Keep-out radius from the jev camera to the arm's centre line (contact was at 0.19 m on 2026-11-16)."""
     adapt: bool = False
     """Real-cell adaptation of the 2026-11-24 perception (``adapt.py``): carton by text prompt, walls by
     multi-height prompts, higher grasp. Off: the package's policy runs unchanged (built in sim, applied here)."""
@@ -169,7 +171,7 @@ def setup(args: Args) -> Setup:
     frames = Frames.from_scene(scene)
     calibrations = _calibrations(scene)
     start_q = _demo_start(folder)
-    keep_out = [(world_point(frames, calibrations["jev"]), CAMERA_CLEARANCE_M)]
+    keep_out = [(world_point(frames, calibrations["jev"]), args.camera_clearance_m)]
     import calib  # ty: ignore[unresolved-import]  # the package's; its tray walls are already in the world frame
 
     obstacles = [(np.asarray(xf[:3], dtype=float), np.asarray(half, dtype=float)) for xf, half in calib.tray_walls()]
@@ -397,7 +399,7 @@ def command_check(args: Args) -> bool:
             f"{role}: rio calibration {cal.serial} fitted {cal.fitted}, "
             f"{1000 * np.linalg.norm(cal.base_from_camera[:3, 3] - twin_pose):.1f} mm from the twin's camera"
         )
-    print(f"jev keep-out centre (world): {np.round(s.guard.keep_out[0][0], 3).tolist()} r={CAMERA_CLEARANCE_M} m")
+    print(f"jev keep-out centre (world): {np.round(s.guard.keep_out[0][0], 3).tolist()} r={s.guard.keep_out[0][1]} m")
     arm = DryArm(s.kin, q0, DEMO_START_OPENING)
     tools = CellTools(arm, lambda role: None, s.calibrations, s.frames, s.guard, Operator(auto=True))
     runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir), overrides=s.overrides)
