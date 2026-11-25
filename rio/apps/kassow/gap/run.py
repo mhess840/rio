@@ -89,6 +89,8 @@ class Args:
     dry_run: bool = False
     """run: virtual arm on the package's kinematics, real overview and jev cameras, approvals automatic."""
     start: bool = True
+    start_node: str | None = None
+    """run: begin at this top-level node instead of START, e.g. ``insert`` while the carton is still held."""
     """run: moveJ to the demonstration's start joints first (as the twin does), with approval."""
     speed_scale: float = 0.5
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
@@ -501,7 +503,7 @@ def command_run(args: Args) -> Result:
         runner = Runner(
             s.graph_dir, tools, on_event=event_logger(s.log_dir), should_stop=operator.stopped, overrides=s.overrides
         )
-        result = runner.run()
+        result = runner.run(args.start_node)
     mode = "dry run " if args.dry_run else ""
     print(f"{mode}{result.status}: {result.reason} (log {s.log_dir})", flush=True)
     return result

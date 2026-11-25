@@ -19,8 +19,8 @@ at 5 cm height finds the lowest wing (0.93).
 - :func:`carton_mask` asks SAM by text only and keeps the instance that lies inside the region the
   carton can occupy (its outline over the whole tilt range, grown by 3 cm). The package's point prompt
   is no fallback: it returned the empty pocket (overview) and the foam stopper (wrist).
-- :func:`slot` is ``look_bay.py`` with prompt points at several heights on the wing and a check
-  that the mask lies on the wing's design outline.
+- :func:`slot` is ``look_bay.py`` with prompt points near the wing's hinge first, and a check that the
+  mask lies where the wing can be when it is turned by up to +-10 deg at its fold.
 """
 
 from __future__ import annotations
@@ -40,8 +40,12 @@ MIN_INSIDE = 0.6
 REGION_MARGIN_PX = 12
 REGION_MARGIN_M = 0.03
 """The carton box is grown by this before it is projected: model error of the tray and the carton's rest."""
-WALL_PROMPT_Z = (0.05, 0.09, 0.13)
-"""Heights on a wing (crate frame, m) to prompt at; the package uses 0.13 only."""
+WALL_PROMPTS = ((0.03, 0.06), (0.045, 0.06), (0.03, 0.03), (0.136, 0.05), (0.136, 0.09))
+"""Points on a wing to prompt at, (out from the hinge, height) in m; the package uses (0.136, 0.13) only.
+Near the hinge a wing turned by +-10 deg moves only a few mm; further out the turned wings cross in the
+jev image and a prompt picks the neighbour (run 3, 2026-11-24)."""
+WING_TURN_DEG = 10.0
+"""How far a wing may be turned at its fold (protocol: +-10 deg)."""
 
 
 def _package() -> tuple[Any, Any, Any, Any]:
@@ -107,20 +111,22 @@ def slot(ctx, space: int = 1) -> dict:
     walls, masks, report = [], [], []
     for strip in (space - 1, space):
         hinge, rot = vision.wall_pose(calib.CRATE_P, calib.CRATE_R, strip)
-        design = binary_dilation(
-            cam.silhouette(vision.panel_xform(hinge, rot), vision.PANEL_HALF), iterations=3 * REGION_MARGIN_PX
-        )
+        region = np.zeros(cam.shape, dtype=bool)
+        for turn in np.radians(np.arange(-WING_TURN_DEG, WING_TURN_DEG + 1e-9, 2.5)):
+            h, r = vision.wall_pose(calib.CRATE_P, calib.CRATE_R, strip, 0.0, turn)
+            region |= cam.silhouette(vision.panel_xform(h, r), vision.PANEL_HALF)
+        region = binary_dilation(region, iterations=8)
         chosen = None
-        for z in WALL_PROMPT_Z:
-            pix = vision.project((hinge + rot.apply([0.136, 0, z]))[None], cam.t, cam.r, cam.K)[0]
+        for out, z in WALL_PROMPTS:
+            pix = vision.project((hinge + rot.apply([out, 0, z]))[None], cam.t, cam.r, cam.K)[0]
             found = sam31.segment_prompted(rgb, points=[pix])
-            if found and found[0]["score"] >= MIN_SCORE and _inside(found[0]["mask"], design) >= MIN_INSIDE:
+            if found and found[0]["score"] >= MIN_SCORE and _inside(found[0]["mask"], region) >= MIN_INSIDE:
                 chosen = found[0]
-                logger.info("real-cell adapt: wall {} at z={} score {:.2f}", strip, z, chosen["score"])
+                logger.info("real-cell adapt: wall {} at ({}, {}) score {:.2f}", strip, out, z, chosen["score"])
                 break
         if chosen is None:
             perception.save(f"look_bay_jev_MISSED_{strip}", rgb, [])
-            raise RuntimeError(f"SAM 3.1 found no wall of strip {strip} at heights {WALL_PROMPT_Z}")
+            raise RuntimeError(f"SAM 3.1 found no wall of strip {strip} at {WALL_PROMPTS}")
         p, iou = vision.fit_wall(cam, chosen["mask"], calib.CRATE_P, calib.CRATE_R, strip)
         walls.append(vision.wall_pose(calib.CRATE_P, calib.CRATE_R, strip, *p))
         masks.append(chosen["mask"])

@@ -168,11 +168,11 @@ class Runner:
                     names.add(str(node["tool"]))
         return names
 
-    def run(self) -> Result:
-        """Walk from ``START`` to an end node."""
-        self._emit("run_start", "", name=self.name)
+    def run(self, start: str | None = None) -> Result:
+        """Walk from ``START`` (or from the top-level node ``start``) to an end node."""
+        self._emit("run_start", "", name=self.name, start=start)
         try:
-            end, status = self._scope(self.workflow, "")
+            end, status = self._scope(self.workflow, "", start)
         except Stopped as stop:
             return self._finish(Result("stopped", reason=str(stop)))
         except Exception as error:
@@ -190,13 +190,15 @@ class Runner:
 
     # --- scopes ---------------------------------------------------------------
 
-    def _scope(self, scope: dict, prefix: str) -> tuple[str, str]:
-        """Walk one scope. Returns (terminal node, its status or exit value)."""
+    def _scope(self, scope: dict, prefix: str, start: str | None = None) -> tuple[str, str]:
+        """Walk one scope from ``START`` or from ``start``. Returns (terminal node, its status or exit value)."""
         nodes = scope["nodes"]
         edges = [tuple(e) for e in scope.get("edges", [])]
         cond = scope.get("conditional_edges", {})
         outputs: dict[str, Any] = {}
-        current = _single([dst for src, dst in edges if src == START], f"{prefix or 'workflow'}: START")
+        current = start or _single([dst for src, dst in edges if src == START], f"{prefix or 'workflow'}: START")
+        if current not in nodes:
+            raise KeyError(f"{prefix or 'workflow'}: no node {current!r}")
         for _ in range(200):
             if self.should_stop is not None and self.should_stop():
                 raise Stopped(f"operator stopped before {prefix}{current}")
