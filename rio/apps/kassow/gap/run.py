@@ -3,7 +3,7 @@
 
 """Roll out the GaP package's ``insert_v2`` graph on the real Kassow cell.
 
-The package (``kassow_gap_package.tar.gz``, twin folder ``kassow_sort_steckinlay``)
+The package (``kassow_gap_policy``, 2026-11-25, twin folder ``kassow_sort_steckinlay``)
 stays outside the repo; ``--package`` or ``$RIO_GAP_TWIN`` points at it. Its graph and
 scripts run unchanged; this module provides the ``robot.*`` tools (``cell.py``) and
 the twin geometry (``twin.py``).
@@ -12,7 +12,7 @@ Three steps, each safe to repeat::
 
     # 1. No hardware: package, calibrations, kinematics, and the whole motion plan from the priors.
     uv run python -m rio.apps.kassow.gap check
-    # 1b. Once: turn the jev camera to the twin's view (-10 deg about its optical x), then recalibrate it.
+    # 1b. Check the jev camera against the twin's view (the 2026-11-25 twin adds no extra turn).
     uv run python -m rio.apps.kassow.gap aim
     # 2. Fixed cameras only, no arm: SAM 3.1 on the overview and jev images, then the plan from them.
     uv run python -m rio.apps.kassow.gap look
@@ -57,7 +57,7 @@ from .cell import (
     pose_text,
     world_point,
 )
-from .twin import FixtureShift, Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
+from .twin import Frames, changed_sources, kassow_task_module, package_dir, scene_data, se3
 from .workflow import Result, Runner, install_shims
 
 ROLES = ("wrist", "overview", "jev")
@@ -78,7 +78,7 @@ class Args:
     """Clear recoverable KORD alarms when the arm connects (after a protective stop the operator has checked)."""
     retract_m: float = 0.06
     """retract: how far to pull the TCP back along its tool axis (out of a grasp it got stuck in)."""
-    jev_tilt_deg: float = -10.0
+    jev_tilt_deg: float = 0.0
     """aim: the twin's turn of the jev camera about its optical x axis (``KASSOW_JEV_TILT_DEG``)."""
     no_window: bool = False
     """aim: only print and write ``aim.png``, no window."""
@@ -96,11 +96,9 @@ class Args:
     """run: play the graph's lines this much slower than planned (1.0: as in the twin, 0.1 m/s)."""
     home_joint_speed: float = 0.15
     """Fastest joint speed of the start moveJ, rad/s."""
-    adapt: bool = True
-    """Real-cell adaptation of the perception (``adapt.py``): carton by text prompt, walls by multi-height
-    prompts. ``--no-adapt`` runs the package's perception unchanged (it fails on the real images of 2026-11-24)."""
-    fixtures: Literal["measured", "twin"] = "measured"
-    """Crate and tray where the cell's tape measures put them (``scene.json``), or where ``scene.py`` does."""
+    adapt: bool = False
+    """Real-cell adaptation of the 2026-11-24 perception (``adapt.py``): carton by text prompt, walls by
+    multi-height prompts, higher grasp. Off: the package's policy runs unchanged (built in sim, applied here)."""
     mw: str = "Thread"
 
 
@@ -134,17 +132,7 @@ def setup(args: Args) -> Setup:
     os.environ["KASSOW_PERCEPTION_DIR"] = str(log_dir / "perception")
     _sam_key()
     scene = scene_data(folder)
-    shift = FixtureShift.measured(scene) if args.fixtures == "measured" else FixtureShift()
-    logger.info(
-        "fixtures: {} (crate {} m from scene.py, tilt {:.1f} deg; tray rim z {:.3f} floor z {:.3f} rim y {:.4f})",
-        args.fixtures,
-        np.round(shift.crate, 4).tolist(),
-        shift.crate_tilt_deg,
-        shift.tray.rim_z,
-        shift.tray.floor_z,
-        shift.tray.rim_y,
-    )
-    install_shims(kassow_task_module(folder, shift))
+    install_shims(kassow_task_module(folder))
     sys.path.insert(0, str(folder / "gap"))  # calib, vision, sam31, as perception.py does
     sys.path.insert(0, str(graph_dir / "scripts"))  # the scripts do the same; one shared ``kin`` module
     overrides: dict[str, Any] = {}

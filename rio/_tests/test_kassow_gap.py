@@ -194,22 +194,28 @@ def test_corrected_model_lands_on_the_controller_tcp():
     assert np.isclose(np.degrees(r.magnitude()), 1.0)
 
 
-def test_fixture_shift_from_tape_measures():
-    from rio.apps.kassow.gap.twin import FixtureShift
+def test_twin_matches_the_package_scene():
+    """``twin.py`` builds the carton, tray and crate as the package's ``scene.py`` does."""
+    from rio.apps.kassow.gap import twin
 
-    scene = {
-        "table": {"size_in": [44.0, 48.0]},
-        "objects": [
-            {"name": "crate", "table_in": {"x_from": 2.5, "y_from": 19.5}},
-            {"name": "pickup_tray", "table_in": {"x_from": 29.5, "y_from": 21.5}},
-        ],
-    }
-    shift = FixtureShift.measured(scene)
-    assert shift.crate == pytest.approx((0.0, 0.1157), abs=5e-4)
-    assert shift.tray.rim_z == pytest.approx(0.108, abs=1e-3)
-    assert shift.tray.floor_z == pytest.approx(0.0254, abs=1e-3)
-    assert shift.tray.rim_y == pytest.approx(-0.0635 + 0.04395, abs=1e-3)
-    assert shift.crate_tilt_deg == pytest.approx(16.4, abs=0.05)
+    scene_py = twin.DEFAULT_PACKAGE / "scene.py"
+    if not scene_py.exists():
+        pytest.skip(f"no GaP package at {scene_py.parent}")
+    source = scene_py.read_text()
+    # The pure geometry between the tray and the carton body, without the simulator calls.
+    block = source[source.index("TRAY_X0, TRAY_X1") : source.index("START_TILT_DEG = ")]
+    names: dict = {"np": np, "R": Rotation, "slab": lambda *a, **k: None, "black": None}
+    exec(compile(block, str(scene_py), "exec"), names)
+    for tilt in (13.0, 23.0, 33.0):
+        center, rot = names["carton_rest"](tilt)
+        pose = np.array(twin.carton_xform(tilt))
+        assert np.allclose(pose[:3], center, atol=1e-9)
+        assert abs(np.dot(pose[3:7], rot.as_quat())) == pytest.approx(1.0)
+    rim = next(w for w in twin._TRAY_WALLS if w[0] == "tray_end_-1")
+    assert rim[2][1] + rim[1][1] == pytest.approx(names["RIM_Y"])
+    crate = source[source.index("crate_rotation=") : source.index("def crate_pose")]
+    assert "16.4" in crate and "-.1143" in crate
+    assert twin._CRATE_TILT_DEG == 16.4 and twin._CRATE_ORIGIN[1] == -0.1143
 
 
 def test_finger_points_follow_the_opening():
