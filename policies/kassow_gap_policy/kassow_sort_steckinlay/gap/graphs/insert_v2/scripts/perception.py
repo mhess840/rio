@@ -53,11 +53,21 @@ def carton_mask(rgb, cam, prior, name="carton", min_score=0.6, min_inside=0.7):
     upper = np.asarray(prior)[:3] + rot.apply([0.0, 0.0, 0.045])
     pix = vision.project(upper[None], cam.t, cam.r, cam.K)[0]
     # Where the carton can be: its outline at every tilt of the range, a little dilated.
+    # Only what the camera can see of it: the tray's walls in front are tested per pixel (vision.box_depth).
+    # ``reach`` (whole outline) decides whether a mask is the carton, as before; ``visible`` (what the camera can
+    # see of it, the tray's walls tested per pixel) is what an accepted mask is clipped to.
     reach = np.zeros((h, w), bool)
-    for tilt in np.linspace(*calib.TILT_RANGE, 5):
-        reach |= cam.silhouette(calib.carton_pose(tilt), vision.CARTON_HALF)
+    visible = np.zeros((h, w), bool)
+    occ = np.full((h, w), np.inf)
+    for oxf, ohalf in calib.tray_walls():
+        occ = np.minimum(occ, vision.box_depth(cam, oxf, ohalf, 1.0))
+    for tilt in np.linspace(*calib.TILT_RANGE, 9):
+        depth = vision.box_depth(cam, calib.carton_pose(tilt), vision.CARTON_HALF, 1.0)
+        reach |= np.isfinite(depth)
+        visible |= np.isfinite(depth) & (depth < occ)
     from scipy.ndimage import binary_dilation
     reach = binary_dilation(reach, iterations=8)
+    visible = binary_dilation(visible, iterations=8)
     tries = []
     if 0 <= pix[0] < w and 0 <= pix[1] < h:
         tries.append(("point", dict(points=[pix])))
@@ -71,8 +81,9 @@ def carton_mask(rgb, cam, prior, name="carton", min_score=0.6, min_inside=0.7):
             inside = float(np.count_nonzero(f["mask"] & reach)) / max(1, int(f["mask"].sum()))
             seen.append((kind, round(f["score"], 2), round(inside, 2)))
             if f["score"] >= min_score and inside >= min_inside:
-                save(f"{name}_{kind}", rgb, [f["mask"]])
-                return f["mask"], f["score"]
+                mask = f["mask"] & visible  # real run 20261125_130126: the mask ran down into the black tray wall
+                save(f"{name}_{kind}", rgb, [mask])
+                return mask, f["score"]
     save(f"{name}_MISSED", rgb, [])
     raise RuntimeError(f"SAM 3.1 found no carton near {pix.round()}: (prompt, score, share inside) {seen}")
 

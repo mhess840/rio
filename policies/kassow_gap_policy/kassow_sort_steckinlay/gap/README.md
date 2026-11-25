@@ -427,6 +427,26 @@ Der SAM-3.1-API-Key liegt in `~/.config/sam3/api_key` (oder `$MODEL_API_KEY`).
     - **Anforderung des Nutzers (2026-11-25):** Die Neigung muss nur auf **±5°** stimmen. Die Schätzung liegt
       deutlich darunter. Weiter daran zu feilen lohnt sich nicht.
 
+27. **Echte Läufe vom 2026-11-25** (`~/real_runs_2026-11-25/`, ausgeführt mit rio, Tempo 0,5).
+    - Lauf 1 (flach, Paket 12:33): **erfolgreich**, alle Bahnen auf 0,9–2,7 mm am geplanten TCP.
+    - Lauf 2 (steil): rio lehnte `grasp/reach` ab, weil ein Finger nur 11 mm von der Schalenwand entfernt war
+      (rios Grenze 15 mm).
+    - Lauf 3 (steil, Paket 13:10): Die Wrist-Feinmessung segmentierte die leere Tasche (13,75° statt 33,5°).
+      Die nächste Bahn verlangte 0,79 rad/s, und rio lehnte ab (Grenze 0,6).
+    - Befund: Am echten Aufbau passen die Overview-Masken schlecht zum Modell (IoU 0,37–0,49, Sim 0,97). Die
+      Schachtel ist am rechten Bildrand halb abgeschnitten. In Lauf 1 lief die Maske in die Schalenwand. Bei
+      steiler Schachtel liegt das Modell im Wrist-Bild ein gutes Stück neben der echten Schachtel
+      (`../run/real_replay/prompt_*.png`). Möglicherweise stand sie steiler als 33°, das ist unbestätigt.
+    - Korrekturen:
+      1. `refine.py` übernimmt die Wrist-Schätzung nur, wenn sie höchstens 5° von der Overview abweicht.
+      2. `perception.carton_mask` beschneidet die Maske auf die sichtbare Kontur (Tiefentest).
+      3. `plan_grasp.py` greift ab 23° höher an der Kante, bei 33° um 9 mm (`RAISE_M`). `plan_insert.py` rechnet
+         das mit ein.
+    - Nachgespielt auf den echten Bildern (`../run/real_replay/replay_perception.py`): Lauf 1 → 13,1°,
+      Läufe 2 und 3 → 33,5° (Overview, die Wrist-Schätzung wird verworfen).
+    - In der Sim: Seeds 74, 1 und 22 erfolgreich. Abstand Finger–Rand bei 33° jetzt **22,5 mm** (vorher 11 mm),
+      bei 25° 26 mm, bei 13° 35 mm.
+
 ## 6. Nächste Schritte
 
 1. **Protokoll mit dem Kollegen festlegen:** Startlage (fest), Erfolgsprüfung (`placement`), Episodenzahl,

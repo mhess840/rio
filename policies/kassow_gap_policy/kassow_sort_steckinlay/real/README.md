@@ -98,8 +98,9 @@ Planung und Prüfungen, nicht ob das Einsetzen gelingt. Das messen die Twin-Läu
 
 ## 5. Was knapp ist (aus der Simulation)
 
-- **Fingerabstand zum Schalenrand** beim Greifen: bei 33° nur **11 mm** (mit korrektem TCP). Ein paar Millimeter
-  Fehler bei Basis oder Kamera reichen, damit die Finger den Rand berühren.
+- **Fingerabstand zum Schalenrand** beim Greifen: Ab 23° greift der Graph höher an der Kante. Geplant sind
+  mindestens 22 mm (bei 33°), mehr bei flacherer Schachtel.
+- **Neigung:** Die Wrist-Schätzung zählt nur, wenn sie höchstens 5° von der Overview abweicht.
 - **Wand a beim Ablegen:** Die Schachtel sitzt meist 1,5–1,9 mm in Wand a (die Pappe gibt nach).
 - **Keine Wiederholung:** Jeder Fehler (SAM findet nichts, IK scheitert, Griff leer) bricht den Lauf ab.
   Es gibt keinen zweiten Versuch.

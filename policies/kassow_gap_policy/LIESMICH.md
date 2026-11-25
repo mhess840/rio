@@ -1,4 +1,4 @@
-# Kassow GaP-Policy (`insert_v2`): Schachtel in Fach 1, Stand 2026-11-25 (2. Version)
+# Kassow GaP-Policy (`insert_v2`): Schachtel in Fach 1, Stand 2026-11-25 (3. Version, nach den echten Läufen)
 
 - `kassow_sort_steckinlay/` ist der Twin-Ordner für RoboSimStudio: Szene, Assets, Kalibrierung.
 - `kassow_sort_steckinlay/gap/` enthält die Policy: Graph `graphs/insert_v2` (nur RGB, SAM 3.1),
@@ -30,4 +30,13 @@
   anstieß.
 - **Neigungsschätzung repariert** (Verdeckung durch die Schalenwände per Tiefentest pro Pixel): Overview
   allein 0,4–1,3° daneben statt bis 3,6°.
-- **Ergebnisse und offene Punkte:** `gap/README.md`, Bedenken 23–26.
+- **Ergebnisse und offene Punkte:** `gap/README.md`, Bedenken 23–27.
+
+## Nach den echten Läufen vom 25.11. (3. Version)
+
+- **Wrist-Feinmessung:** Die Wrist-Schätzung zählt nur, wenn sie höchstens 5° von der Overview abweicht. Sonst
+  gilt die Overview. Das behebt den Fehler aus Lauf 3: Bei steiler Schachtel wurde die leere Tasche segmentiert.
+- **SAM-Masken:** Sie werden auf die sichtbare Kontur der Schachtel beschnitten. Das behebt Lauf 1, wo die Maske
+  in die Schalenwand lief.
+- **Abstand zum Rand:** Ab 23° greift der Graph höher an der Kante, bei 33° um 9 mm. In der Sim bleiben bei 33°
+  jetzt 22,5 mm Abstand zum Rand (vorher 11 mm, rio verlangt 15 mm).
