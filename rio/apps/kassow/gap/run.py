@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -58,6 +59,7 @@ from .cell import (
     pose_text,
     world_point,
 )
+from .record import ProprioRecorder, write_manifest
 from .twin import (
     TCP_OFFSET_M,
     Frames,
@@ -116,7 +118,13 @@ class Args:
     stop_after: str | None = None
     """run: stop once this node has finished, e.g. ``grasp/refine`` (the arm stays at the pregrasp)."""
     record_video: bool = True
-    """run: record all started cameras to ``video/<role>.mp4`` in the log folder."""
+    """run: record all started cameras to ``video/<role>.mp4`` (with per-frame timestamps) and the arm and gripper
+    to ``proprio.npz`` in the log folder."""
+    proprio_hz: float = 50.0
+    """run: sampling rate of ``proprio.npz``."""
+    note: str = ""
+    """run: the operator's description of the start state (placement, stopper distance, measured tilt, ...);
+    stored in ``manifest.json``."""
     adapt: bool = False
     """Real-cell adaptation of the 2026-11-24 perception (``adapt.py``): carton by text prompt, walls by
     multi-height prompts, higher grasp. Off: the package's policy runs unchanged (built in sim, applied here)."""
@@ -522,6 +530,20 @@ def command_look(args: Args) -> bool:
 def command_run(args: Args) -> Result:
     """The whole graph, on the virtual arm (``--dry-run``) or the real one."""
     s = setup(args)
+    write_manifest(
+        s.log_dir,
+        args,
+        s.folder,
+        {
+            "tcp_offset_m": TCP_OFFSET_M,
+            "camera_fps": CAMERA_FPS,
+            "jev_color": None if args.jev_auto_color else JEV_COLOR,
+            "start_joints_rad": s.start_q,
+            "world_from_base": s.frames.world_from_base,
+            "table_height_m": s.frames.table_height_m,
+            "camera_clearance_m": args.camera_clearance_m,
+        },
+    )
     operator = Operator(auto=args.dry_run)
     with ExitStack() as stack:
         if args.dry_run:
@@ -536,6 +558,8 @@ def command_run(args: Args) -> Result:
             from .cell import LiveArm
 
             arm = LiveArm(env, s.frames)
+            if args.record_video:
+                stack.enter_context(ProprioRecorder(env, s.log_dir / "proprio.npz", hz=args.proprio_hz))
             photo = stack.enter_context(
                 cameras(
                     ROLES,
@@ -562,7 +586,13 @@ def command_run(args: Args) -> Result:
             return operator.stopped() or (args.stop_after is not None and args.stop_after in finished)
 
         runner = Runner(s.graph_dir, tools, on_event=on_event, should_stop=should_stop, overrides=s.overrides)
+        started = time.time()
         result = runner.run(args.start_node)
+        (s.log_dir / "result.json").write_text(
+            json.dumps(
+                {"status": result.status, "end": result.end, "reason": result.reason, "duration_s": time.time() - started}
+            )
+        )
     mode = "dry run " if args.dry_run else ""
     print(f"{mode}{result.status}: {result.reason} (log {s.log_dir})", flush=True)
     return result

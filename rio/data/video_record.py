@@ -26,6 +26,9 @@ class CameraVideoRecorder:
         client: rio-hw camera client whose ``get_state()`` returns ``color`` (RGB uint8) and a timestamp.
         path: Output MP4 file; parent directories are created.
         fps: Frame rate of the file; frames are polled at this rate and repeated frames are skipped.
+
+    Next to the MP4 it writes ``<name>.timestamps.csv``: for every frame in the file its index, the camera's
+    own timestamp and the wall-clock time it was written, so the video can be aligned with other streams.
     """
 
     def __init__(self, client: Any, path: str | Path, *, fps: float = 15.0) -> None:
@@ -37,6 +40,7 @@ class CameraVideoRecorder:
         self.path = Path(path)
         self.fps = float(fps)
         self.frames = 0
+        self.stamps: list[tuple[int, float, float]] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._proc: subprocess.Popen | None = None
@@ -51,7 +55,15 @@ class CameraVideoRecorder:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=10.0)
+        if self.stamps:
+            lines = ["frame,camera_timestamp,wall_time"] + [f"{i},{c:.6f},{w:.6f}" for i, c, w in self.stamps]
+            self.timestamps_path.write_text("\n".join(lines) + "\n")
         logger.info("Video {}: {} frames at {:.0f} fps", self.path, self.frames, self.fps)
+
+    @property
+    def timestamps_path(self) -> Path:
+        """The CSV with one row per frame of the video."""
+        return self.path.with_suffix(".timestamps.csv")
 
     def _open(self, height: int, width: int) -> subprocess.Popen:
         cmd = [
@@ -77,6 +89,7 @@ class CameraVideoRecorder:
                         self._proc = self._open(image.shape[0], image.shape[1])
                     assert self._proc.stdin is not None
                     self._proc.stdin.write(image.tobytes())
+                    self.stamps.append((self.frames, float(stamp) if stamp is not None else float("nan"), time.time()))
                     self.frames += 1
                     last_stamp = stamp
                 next_t += period

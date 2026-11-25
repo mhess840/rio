@@ -37,6 +37,10 @@ def test_recorder_writes_a_playable_mp4(tmp_path):
     width, height, frames = probe.stdout.strip().split(",")
     assert (int(width), int(height)) == (64, 48)
     assert int(frames) == rec.frames
+    rows = rec.timestamps_path.read_text().splitlines()
+    assert rows[0] == "frame,camera_timestamp,wall_time" and len(rows) == rec.frames + 1
+    stamps = [float(r.split(",")[1]) for r in rows[1:]]
+    assert stamps == sorted(stamps)
 
 
 def test_recorder_skips_repeated_frames(tmp_path):

@@ -225,3 +225,28 @@ def test_finger_points_follow_the_opening():
     assert np.max(np.abs(wide[:, 1])) == pytest.approx(0.5 * 0.66 * 0.095 + 0.012)
     assert np.max(np.abs(narrow[:, 1])) < np.max(np.abs(wide[:, 1]))
     assert np.max(wide[:, 2]) == pytest.approx(0.017)
+
+
+def test_proprio_recorder_writes_every_field(tmp_path):
+    import time
+
+    from rio.apps.kassow.gap.record import ProprioRecorder
+
+    class _Client:
+        def __init__(self, state):
+            self.state = state
+
+        def get_state(self):
+            return self.state
+
+    arm = {"joint_q": np.arange(7.0), "joint_qd": np.zeros(7), "joint_tau": np.ones(7), "eef_pose": np.zeros(6)}
+    arm |= {"alarm_code": np.uint32(0), "timestamp": 1.5}
+    grip = {"gripper_position": 0.66, "gripper_commanded_position": 0.7, "timestamp": 2.5}
+    env = SimpleNamespace(robot=SimpleNamespace(arm=_Client(arm), gripper=_Client(grip)))
+    with ProprioRecorder(env, tmp_path / "proprio.npz", hz=100.0):
+        time.sleep(0.15)
+    data = np.load(tmp_path / "proprio.npz")
+    n = len(data["wall_time"])
+    assert n >= 5
+    assert data["joint_q"].shape == (n, 7) and data["eef_pose"].shape == (n, 6)
+    assert np.allclose(data["gripper_position"], 0.66) and float(data["hz"]) == 100.0
