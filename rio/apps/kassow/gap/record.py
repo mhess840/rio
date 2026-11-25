@@ -4,8 +4,9 @@
 """What a GaP rollout keeps beyond the graph's own log: proprioception and a manifest.
 
 ``ProprioRecorder`` samples the arm and the AG95 at a fixed rate for the whole run and writes ``proprio.npz``.
-``write_manifest`` stores what is needed to reproduce or cite the run: code versions, the policy's files and
-hashes, the calibrations, the run's arguments and the operator's note on the start state.
+``write_manifest`` stores what is needed to reproduce or cite the run: code versions (commit plus the uncommitted
+diff as ``code/<repo>.patch``), the policy's files and hashes, the calibrations, the run's arguments and the
+operator's note on the start state.
 """
 
 from __future__ import annotations
@@ -153,11 +154,18 @@ def write_manifest(log_dir: Path, args: Any, package: Path, extra: dict[str, Any
     calib_dir.mkdir(parents=True, exist_ok=True)
     for path in sorted(PACKAGED_CALIBRATION_DIR.glob("*.json")):
         shutil.copy2(path, calib_dir / path.name)
+    code = {"rio": _git(Path(__file__).resolve().parent), "rio_hw": _git(Path(rio_hw.__file__).resolve().parent)}
+    code_dir = log_dir / "code"
+    code_dir.mkdir(parents=True, exist_ok=True)
+    for name, info in code.items():
+        diff = subprocess.run(["git", "-C", info["path"], "diff", "HEAD"], capture_output=True, text=True, check=False).stdout
+        (code_dir / f"{name}.patch").write_text(diff)
+        info["patch"] = f"code/{name}.patch" if diff else None
     manifest = {
         "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "args": _plain(args),
         "note": getattr(args, "note", ""),
-        "code": {"rio": _git(Path(__file__).resolve().parent), "rio_hw": _git(Path(rio_hw.__file__).resolve().parent)},
+        "code": code,
         "policy": {
             "folder": str(policy_root),
             "files": len(hashes),
