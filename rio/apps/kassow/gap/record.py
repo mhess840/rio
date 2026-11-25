@@ -70,6 +70,10 @@ class ProprioRecorder:
             try:
                 arm = self.env.robot.arm.get_state()
                 grip = self.env.robot.gripper.get_state()
+                if not isinstance(arm, dict) or not isinstance(grip, dict):  # a driver not publishing yet
+                    next_t += period
+                    time.sleep(max(0.0, next_t - time.monotonic()))
+                    continue
                 row = {"wall_time": time.time()}
                 for key in ARM_FIELDS:
                     row[f"arm_{key}" if key == "timestamp" else key] = np.array(arm[key], dtype=float, copy=True)

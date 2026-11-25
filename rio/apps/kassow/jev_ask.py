@@ -72,6 +72,9 @@ def fresh_frame(camera, max_age_s: float, timeout_s: float = FIRST_FRAME_TIMEOUT
     age = float("nan")
     while time.now() < deadline:
         state = camera.get_state()
+        if not isinstance(state, dict):  # the node has published nothing yet (or dropped frames): wait
+            time.sleep(0.05)
+            continue
         color = state.get("color")
         stamp = state.get("camera_receive_timestamp") or state.get("timestamp")
         if color is not None and stamp:
