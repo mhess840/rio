@@ -325,7 +325,15 @@ def cameras(
                 return None
             return np.asarray(fresh_frame(live[role], max_age_s=0.5))[..., :3].astype(np.uint8)
 
-        yield photo
+        try:
+            yield photo
+        finally:
+            if jev_color is not None and "jev" in live:
+                # The camera keeps its options while powered: give the other experiments their auto modes back.
+                live["jev"].set_exposure()
+                live["jev"].set_white_balance()
+                time.sleep(1.0)  # the node applies queued options in its loop, before the server stops
+                logger.info("jev camera colour back to auto")
 
 
 def blank_wrist(photo: Callable[[str], np.ndarray | None]) -> Callable[[str], np.ndarray | None]:
