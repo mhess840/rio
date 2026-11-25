@@ -12,7 +12,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from rio.apps.kassow.gap.cell import CellTools, DryArm, Guard, Operator, corrected_kin_class
-from rio.apps.kassow.gap.twin import REAL_TCP_OFFSET_M, Frames, carton_xform, from_se3, se3
+from rio.apps.kassow.gap.twin import TCP_OFFSET_M, Frames, carton_xform, from_se3, se3
 from rio.apps.kassow.gap.workflow import Runner, Stopped, install_shims, resolve
 
 SCRIPT = """
@@ -104,7 +104,7 @@ def test_frames_tcp_is_flange_plus_offset():
     flange_down = np.array([0.3, 0.0, 0.5, np.pi, 0.0, 0.0])  # z axis pointing down
     tcp = frames.world_tcp(flange_down)
     flange = frames.world_from_flange(flange_down)
-    assert np.isclose(flange[2, 3] - tcp[2, 3], REAL_TCP_OFFSET_M)
+    assert np.isclose(flange[2, 3] - tcp[2, 3], TCP_OFFSET_M)
     assert np.allclose(from_se3(se3(tcp)), tcp)
 
 

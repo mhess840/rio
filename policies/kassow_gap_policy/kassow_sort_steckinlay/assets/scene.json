@@ -125,7 +125,7 @@
   "urdf_joint": "left_outer_knuckle_joint (other 5 finger joints mimic it)",
   "urdf_open_q": 0.0,
   "urdf_closed_q": 0.93,
-  "tcp_link": "grasp_link (0.19 m along flange z)",
+  "tcp_link": "grasp_link (0.212 m along flange z: AG95 0.19 + 0.022 spacer, 17 mm standoffs + 5 mm camera bracket, measured 2026-11-25)",
   "fingertip_from_flange_m": {
    "open": 0.1844,
    "closed": 0.2002

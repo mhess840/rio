@@ -40,14 +40,16 @@ class MyKassow(KassowBackend):
 
 ## 2. Vor dem ersten Start prüfen
 
-1. **TCP und Adapterplatte.** Der Graph rechnet mit dem TCP **190 mm vor dem Flansch** (`kin.py`,
-   `TCP_OFFSET`). Sitzt zwischen Flansch und AG95 eine Platte, muss ihre Dicke in `TCP_OFFSET` dazu,
-   sonst fahren die Finger genau um diese Dicke zu tief. Das ist der wahrscheinlichste Grund für das
-   Anstoßen am Schalenrand.
+1. **TCP und Abstandshalter (erledigt, 2026-11-25).** Zwischen Flansch und AG95 sitzen 17 mm Abstandshalter
+   und 5 mm Kamerahalter. Der TCP liegt damit **212 mm vor dem Flansch** (`kin.py`, `TCP_OFFSET`), und der
+   Greifer sitzt im Modell 22 mm weiter vorn. Mit den alten 190 mm fuhr der Greifer genau diese 22 mm zu tief.
+   Die Sim zeigt dann bei 33° dieselbe Berührung am Schalenrand wie der echte Versuch. Ändert sich der
+   Aufbau am Flansch, musst du `TCP_OFFSET` und `assets/kr1018.xml` (`ag95_spacer`) anpassen.
 2. **Lage des Roboters.** `assets/scene.json` → `robot.base_pose_work_surface`. Die Lage ist kalibriert,
    bei einem Umbau muss sie neu gemessen werden.
-3. **Kinematik.** Das Modell ist der offizielle KR1018 V0000. Für die Prüfung: `forward_kinematics` mit den
-   echten Gelenken muss dieselbe Flanschpose liefern wie der Kassow-Controller (auf 1–2 mm).
+3. **Kinematik.** Das Modell nutzt die Kinematik-Kalibrierung eures Roboters (Kassow kincal, RUID 3726823544).
+   Zur Prüfung: `forward_kinematics` mit den echten Gelenken muss dieselbe Flanschpose liefern wie der
+   Kassow-Controller (auf < 1 mm).
 4. **SAM 3.1.** Kamerabilder gehen an Metas API (`~/.config/sam3/api_key`). Klär vorher, ob das für Bilder
    aus eurer Zelle erlaubt ist.
 5. **Startlage.** Der Arm steht in der Home-Pose der Demo (`scene.json` → `robot.home_q_sort`). Die Schachtel
@@ -76,7 +78,7 @@ die Feinmessung behält dann die Schätzung der Overview-Kamera. Das ist so gewo
 **Sicherheitsprüfungen** (`connector.py`), bevor eine Bahn den Roboter erreicht:
 - Der erste Bahnpunkt darf höchstens 0,05 rad von den gemessenen Gelenken entfernt sein.
 - Alle Punkte müssen in den Gelenkgrenzen liegen.
-- Kein Gelenk darf schneller als 0,8 rad/s drehen.
+- Kein Gelenk dreht schneller als 0,8 rad/s. Eine schnellere Bahn wird langsamer abgefahren, der Weg bleibt gleich.
 - Der TCP bleibt mindestens 20 mm über der Tischplatte (`--min-tcp-z`).
 
 Verletzt eine Bahn eine Prüfung, bricht der Lauf ab, bevor sich etwas bewegt.
@@ -96,8 +98,8 @@ Planung und Prüfungen, nicht ob das Einsetzen gelingt. Das messen die Twin-Läu
 
 ## 5. Was knapp ist (aus der Simulation)
 
-- **Fingerabstand zum Schalenrand** beim Greifen: 36 mm bei 13°, 24 mm bei 23°, nur **11 mm bei 33°**.
-  Ein paar Millimeter Fehler bei TCP, Basis oder Kamera reichen, damit die Finger den Rand berühren.
+- **Fingerabstand zum Schalenrand** beim Greifen: bei 33° nur **11 mm** (mit korrektem TCP). Ein paar Millimeter
+  Fehler bei Basis oder Kamera reichen, damit die Finger den Rand berühren.
 - **Wand a beim Ablegen:** Die Schachtel sitzt meist 1,5–1,9 mm in Wand a (die Pappe gibt nach).
 - **Keine Wiederholung:** Jeder Fehler (SAM findet nichts, IK scheitert, Griff leer) bricht den Lauf ab.
   Es gibt keinen zweiten Versuch.

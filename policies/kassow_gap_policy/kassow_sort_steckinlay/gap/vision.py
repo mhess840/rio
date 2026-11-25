@@ -180,26 +180,54 @@ def slot_goal(walls, crate_p, crate_r: R):
     return line + np.mean(intercepts) * direction, orientation
 
 
+def _rays(cam: Camera, scale: float):
+    """Per-pixel ray directions (world) at ``scale``, cached on the camera."""
+    cache = cam.__dict__.setdefault("_rays", {})
+    if scale not in cache:
+        h, w = int(cam.shape[0] * scale), int(cam.shape[1] * scale)
+        v, u = np.mgrid[0:h, 0:w]
+        u, v = (u + 0.5) / scale, (v + 0.5) / scale
+        local = np.stack([(u - cam.K[0, 2]) / cam.K[0, 0], (v - cam.K[1, 2]) / cam.K[1, 1], np.ones_like(u)], -1)
+        cache[scale] = cam.r.apply(local.reshape(-1, 3)).reshape(h, w, 3)
+    return cache[scale]
+
+
+def box_depth(cam: Camera, xform, half, scale=0.5) -> np.ndarray:
+    """Distance along each pixel's ray to a box (inf where the ray misses it): a slab test per pixel."""
+    d = _rays(cam, scale)
+    p, q = np.asarray(xform[:3], float), R.from_quat(xform[3:7])
+    o = q.inv().apply(cam.t - p)
+    dl = q.inv().apply(d.reshape(-1, 3))
+    h = np.asarray(half, float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1, t2 = (-h - o) / dl, (h - o) / dl
+    tmin = np.nanmax(np.minimum(t1, t2), axis=1)
+    tmax = np.nanmin(np.maximum(t1, t2), axis=1)
+    hit = (tmax >= np.maximum(tmin, 0.0))
+    return np.where(hit, np.maximum(tmin, 0.0), np.inf).reshape(d.shape[:2])
+
+
 def fit_tilt(views, pose_of_tilt, tilt_range, occluders=(), half=CARTON_HALF, scale=0.5, step=0.5):
     """The tilt whose resting pose (``pose_of_tilt``: the tray's rim + floor + stopper geometry) best explains the
     masks. A 1-DoF search: one view cannot pin the depth along its ray, but the way the carton rests can.
+    The model's silhouette is what the camera would see of the carton: each pixel's ray is tested against the
+    carton and every occluder (the tray's walls), and the nearer one wins.
     Returns (tilt_deg, pose, mean IoU)."""
     targets = []
     for cam, mask in views:
         m = np.asarray(Image.fromarray(mask.astype(np.uint8) * 255).resize(
             (int(cam.shape[1] * scale), int(cam.shape[0] * scale)), Image.NEAREST)) > 0
-        occ = np.zeros_like(m)
-        reach = np.linalg.norm(np.asarray(pose_of_tilt(np.mean(tilt_range))[:3]) - cam.t)
+        occ = np.full(m.shape, np.inf)
         for oxf, ohalf in occluders:
-            if np.linalg.norm(np.asarray(oxf[:3]) - cam.t) < reach:
-                occ |= cam.silhouette(oxf, ohalf, scale)
-        targets.append((cam, m & ~occ, occ))
+            occ = np.minimum(occ, box_depth(cam, oxf, ohalf, scale))
+        targets.append((cam, m, occ))
 
     def iou(t):
         xf = pose_of_tilt(t)
         vals = []
         for cam, m, occ in targets:
-            s = cam.silhouette(xf, half, scale) & ~occ
+            depth = box_depth(cam, xf, half, scale)
+            s = np.isfinite(depth) & (depth < occ)
             u = np.count_nonzero(s | m)
             vals.append(np.count_nonzero(s & m) / u if u else 0.0)
         return float(np.mean(vals))

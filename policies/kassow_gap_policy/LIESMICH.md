@@ -1,4 +1,4 @@
-# Kassow GaP-Policy (`insert_v2`): Schachtel in Fach 1, Stand 2026-11-25
+# Kassow GaP-Policy (`insert_v2`): Schachtel in Fach 1, Stand 2026-11-25 (2. Version)
 
 - `kassow_sort_steckinlay/` ist der Twin-Ordner für RoboSimStudio: Szene, Assets, Kalibrierung.
 - `kassow_sort_steckinlay/gap/` enthält die Policy: Graph `graphs/insert_v2` (nur RGB, SAM 3.1),
@@ -24,4 +24,10 @@
 - **Kamera jev:** neu kalibriert (gedrehte Halterung). Die Zusatzdrehung in der Task ist 0. Der Hinweis
   „−10°“ im alten SETUP gilt nicht mehr.
 - **Echter Roboter:** Ordner `real/` (Anschluss mit Sicherheitsprüfungen, Trockenlauf, Test-Backend).
-- **Ergebnisse und offene Punkte:** `gap/README.md`, Bedenken 23–25.
+- **Roboter wie in echt:** Die Kinematik-Kalibrierung eures Kassow (RUID 3726823544) ist eingebaut. Der AG95 sitzt
+  22 mm vor dem Flansch (17 mm Abstandshalter + 5 mm Kamerahalter), der TCP liegt bei **0,212 m** statt 0,19 m.
+  Die alten 0,19 m waren der Grund, warum der Greifer am echten Aufbau 22 mm zu tief fuhr und am Schalenrand
+  anstieß.
+- **Neigungsschätzung repariert** (Verdeckung durch die Schalenwände per Tiefentest pro Pixel): Overview
+  allein 0,4–1,3° daneben statt bis 3,6°.
+- **Ergebnisse und offene Punkte:** `gap/README.md`, Bedenken 23–26.

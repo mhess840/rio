@@ -58,8 +58,6 @@ from .cell import (
     world_point,
 )
 from .twin import (
-    ADAPTER_PLATE_M,
-    REAL_TCP_OFFSET_M,
     TCP_OFFSET_M,
     Frames,
     changed_sources,
@@ -114,6 +112,8 @@ class Args:
     """Keep-out radius from the jev camera to the arm's centre line (contact was at 0.19 m on 2026-11-16)."""
     jev_auto_color: bool = False
     """Leave the jev camera's auto exposure and white balance on instead of holding ``JEV_COLOR``."""
+    record_video: bool = True
+    """run: record all started cameras to ``video/<role>.mp4`` in the log folder."""
     adapt: bool = False
     """Real-cell adaptation of the 2026-11-24 perception (``adapt.py``): carton by text prompt, walls by
     multi-height prompts, higher grasp. Off: the package's policy runs unchanged (built in sim, applied here)."""
@@ -163,15 +163,8 @@ def setup(args: Args) -> Setup:
         adapt.install()
         overrides = adapt.overrides()
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
-    # The package's arm model places the TCP 0.19 m out from a flange without adapter; the real AG95 sits on a
-    # plate, so the same TCP is further out. Set before the first kassow(): the model is cached.
-    kin_module.TCP_OFFSET = np.array([0.0, 0.0, REAL_TCP_OFFSET_M])
-    logger.info(
-        "TCP {:.3f} m along the flange (twin {:.3f} m + adapter plate {:.3f} m)",
-        REAL_TCP_OFFSET_M,
-        TCP_OFFSET_M,
-        ADAPTER_PLATE_M,
-    )
+    if not np.isclose(float(kin_module.TCP_OFFSET[2]), TCP_OFFSET_M):
+        raise SystemExit(f"package TCP {kin_module.TCP_OFFSET[2]} m, the cell's is {TCP_OFFSET_M} m (AG95 on a 22 mm spacer)")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
     frames = Frames.from_scene(scene)
@@ -279,11 +272,16 @@ def event_logger(log_dir: Path) -> Callable[[dict], None]:
 
 @contextmanager
 def cameras(
-    roles: tuple[str, ...], calibrations: dict[str, CameraCalibration], mw: str, jev_color: dict | None = JEV_COLOR
+    roles: tuple[str, ...],
+    calibrations: dict[str, CameraCalibration],
+    mw: str,
+    jev_color: dict | None = JEV_COLOR,
+    video_dir: Path | None = None,
 ) -> Generator:
     """Start the RealSense nodes of ``roles``; yield ``photo(role)`` (fresh RGB, or None for a role not started).
 
     ``jev_color`` holds the jev camera's exposure, gain and white balance; None leaves them automatic.
+    ``video_dir`` records every started camera to ``<role>.mp4`` there while the block runs.
     """
     from rio_hw import time
     from rio_hw.middleware import ServerManager
@@ -319,6 +317,11 @@ def cameras(
         time.sleep(CAMERA_WARMUP_S)  # auto exposure settles after the first frames (jev_ask does the same)
         for role in live:
             logger.info("{} camera {} ready", role, calibrations[role].serial)
+        if video_dir is not None:
+            from rio.data.video_record import CameraVideoRecorder
+
+            for role, cam in live.items():
+                stack.enter_context(CameraVideoRecorder(cam, video_dir / f"{role}.mp4", fps=CAMERA_FPS[role]))
 
         def photo(role: str) -> np.ndarray | None:
             if role not in live:
@@ -530,7 +533,15 @@ def command_run(args: Args) -> Result:
             from .cell import LiveArm
 
             arm = LiveArm(env, s.frames)
-            photo = stack.enter_context(cameras(ROLES, s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR))
+            photo = stack.enter_context(
+                cameras(
+                    ROLES,
+                    s.calibrations,
+                    args.mw,
+                    None if args.jev_auto_color else JEV_COLOR,
+                    s.log_dir / "video" if args.record_video else None,
+                )
+            )
             if args.start and not move_to_start(env, s, operator, args.home_joint_speed):
                 return Result("stopped", reason="start pose not reached")
         tools = CellTools(

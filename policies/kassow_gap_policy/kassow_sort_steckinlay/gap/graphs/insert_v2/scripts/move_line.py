@@ -5,6 +5,7 @@ waypoint from the measured joints) and streams it as a joint trajectory, one
 waypoint per control step. The arm's own servo would drop or stall on the roll
 about the tool axis, which the edge pinch needs.
 """
+import os
 import sys
 from pathlib import Path
 from typing import TypedDict
@@ -32,7 +33,7 @@ def run(ctx: NodeContext, target: dict, speed_mps: float = 0.10, turn_dps: float
     q0 = np.asarray(fk["joint_config"], float)
     p0, r0 = arm.tcp(q0)
     p_rt, _ = to_rt(ctx.tool("robot.get_ee_pose")["pose"])
-    if np.linalg.norm(p_rt - p0) > 0.002:  # our kinematics must agree with the runtime's
+    if np.linalg.norm(p_rt - p0) > float(os.environ.get("KASSOW_TCP_CHECK_M", "0.002")):  # our kinematics must agree with the runtime's
         raise RuntimeError(f"kin.py disagrees with the runtime's TCP by {1000 * np.linalg.norm(p_rt - p0):.1f} mm")
     p1, r1 = to_rt(target)
     turn = np.degrees(np.linalg.norm((r1 * r0.inv()).as_rotvec()))

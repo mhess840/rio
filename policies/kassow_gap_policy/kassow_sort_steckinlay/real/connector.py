@@ -2,12 +2,13 @@
 
 Tools: robot.forward_kinematics, robot.get_ee_pose, robot.execute_trajectory, robot.set_grip,
 robot.get_gripper, robot.get_observation. Same inputs and outputs as in the simulation, so the graph runs
-unchanged. Kinematics, TCP (0.19 m along the flange z) and the robot's mount come from the twin
+unchanged. Kinematics, TCP (kin.TCP_OFFSET: 0.212 m along the flange z, AG95 + 22 mm spacer) and the robot's mount come from the twin
 (``gap/graphs/insert_v2/scripts/kin.py``, ``assets/scene.json``), cameras from ``assets/scene.json``.
 
 Safety, before any motion reaches the backend:
 * the first waypoint must be within ``start_tol_rad`` of the measured joints,
-* every waypoint inside the joint limits, no joint faster than ``max_joint_speed`` (rad/s),
+* every waypoint inside the joint limits; a path that would turn a joint faster than ``max_joint_speed``
+  (rad/s) is played slower,
 * the TCP never below ``min_tcp_z`` above the table top (work-surface z),
 * ``speed_scale`` < 1 stretches every trajectory in time (same path, slower),
 * ``confirm``: each motion waits for Enter on the terminal; ``dry_run``: nothing moves, the joints are
@@ -26,7 +27,7 @@ from scipy.spatial.transform import Rotation as R
 HERE = Path(__file__).resolve().parent
 TWIN = HERE.parent
 sys.path.insert(0, str(TWIN / "gap" / "graphs" / "insert_v2" / "scripts"))
-from kin import kassow  # noqa: E402
+from kin import TCP_OFFSET, kassow  # noqa: E402
 from poses import se3  # noqa: E402
 
 from backend import AG95_STROKE_M, CAMERAS, KassowBackend  # noqa: E402
@@ -94,9 +95,10 @@ class KassowRealConnector:
         if np.any(path < lo - 1e-6) or np.any(path > hi + 1e-6):
             raise RuntimeError("trajectory leaves the joint limits")
         hz = CONTROL_HZ * self.speed_scale
-        speed = np.max(np.abs(np.diff(np.vstack([q0, path]), axis=0)), axis=0) * hz
-        if np.any(speed > self.max_joint_speed):
-            raise RuntimeError(f"joint speed {speed.max():.2f} rad/s over the limit {self.max_joint_speed}")
+        speed = float(np.max(np.abs(np.diff(np.vstack([q0, path]), axis=0)))) * hz
+        if speed > self.max_joint_speed:  # same path, played slower so no joint exceeds the limit
+            self.log(f"[move] {speed:.2f} rad/s over the limit {self.max_joint_speed}: slowed down x{self.max_joint_speed / speed:.2f}")
+            hz *= self.max_joint_speed / speed
         tcp_z = min(self.arm.tcp(q)[0][2] for q in path[:: max(1, len(path) // 50)]) - self.table_z
         tcp_z = min(tcp_z, self.arm.tcp(path[-1])[0][2] - self.table_z)
         if tcp_z < self.min_tcp_z:
@@ -142,7 +144,7 @@ class KassowRealConnector:
         if name == "wrist":  # on the flange: flange pose (from the measured joints) * hand-eye pose_tcp
             q = np.asarray(self.backend.joints(), float)
             p_tcp, r = self.arm.tcp(q)
-            p_flange = p_tcp - r.apply([0.0, 0.0, 0.19])
+            p_flange = p_tcp - r.apply(TCP_OFFSET)
             x = np.asarray(c["pose_tcp"], float)
             return p_flange + r.apply(x[:3]), r * R.from_quat(x[3:7])
         x = np.asarray(c["pose_work_surface"], float)

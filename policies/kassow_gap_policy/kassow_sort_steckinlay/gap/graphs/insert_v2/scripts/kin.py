@@ -2,7 +2,7 @@
 
 Pure kinematics from the arm's own MJCF and its measured mount -- no simulator
 state -- so the same code runs against the real arm. The TCP is the AG95's,
-0.19 m out along the flange's z.
+0.212 m out along the flange's z (0.19 AG95 + 0.022 spacer).
 """
 import json
 import os
@@ -15,7 +15,7 @@ from scipy.spatial.transform import Rotation as R
 
 # The twin folder: $KASSOW_TWIN (the runners set it), else four levels above this file (gap/graphs/<graph>/scripts).
 TWIN = Path(os.environ.get("KASSOW_TWIN", str(Path(__file__).resolve().parents[4])))
-TCP_OFFSET = np.array([0.0, 0.0, 0.19])
+TCP_OFFSET = np.array([0.0, 0.0, float(os.environ.get("KASSOW_TCP_M", "0.212"))])  # AG95 TCP 0.19 + 0.022 spacer (17 mm standoffs + 5 mm camera bracket, measured 2026-11-25)
 
 
 class Kassow:

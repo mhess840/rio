@@ -35,15 +35,10 @@ from scipy.spatial.transform import Rotation
 DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy" / "kassow_sort_steckinlay"
 """The repo copy of the package's twin folder, used unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
 
-TCP_OFFSET_M = 0.19
-"""Twin TCP (AG95 pads) along the flange's z axis, ``GripperSpec(tcp_offset=(0, 0, .19))`` in ``scene.py``."""
-
-ADAPTER_PLATE_M = 0.022
-"""The plate between the real Kassow flange and the AG95 (user, 2026-11-25). The twin mounts the gripper
-without one (``scene.json``: "no adapter"), so on the real arm every pad sits this much further out."""
-
-REAL_TCP_OFFSET_M = TCP_OFFSET_M + ADAPTER_PLATE_M
-"""The same TCP (between the AG95 pads) along the real flange's z axis."""
+TCP_OFFSET_M = 0.212
+"""TCP (between the AG95 pads) along the flange's z axis: the AG95's 0.19 m plus the 22 mm spacer under it
+(17 mm standoffs + 5 mm camera bracket). The package's ``kin.TCP_OFFSET`` and ``scene.py`` say the same since
+2026-11-25 13:10; the earlier package (0.19 m, "no adapter") put every line 22 mm deeper on the real arm."""
 
 JAW_STROKE_M = 0.095
 """AG95 jaw distance at opening 1.0; the twin's gripper ``span``."""
@@ -91,10 +86,10 @@ _CARTON_HALF = (0.1016, 0.012, 0.0762)
 _CARTON_YAW_DEG = -1.45
 
 KNOWN_SOURCES = {
-    "scene.py": "3da4e064c4c93919",
+    "scene.py": "ce2fd56ea03ccf7e",
     "gap/kassow_task.py": "e621508c98a34b68",
     "gap/calib.py": "9fa292b65d321ece",
-    "assets/scene.json": "741e410b9cd780ed",
+    "assets/scene.json": "0caee5e657ba2112",
 }
 """First 16 hex digits of the SHA-256 of the package files the numbers above come from."""
 
@@ -161,7 +156,7 @@ class Frames:
         """``4 x 4`` TCP pose (between the pads) in the world from the controller's flange pose6."""
         flange = self.world_from_flange(eef_pose)
         tcp = flange.copy()
-        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, REAL_TCP_OFFSET_M]
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
         return tcp
 
     def to_world(self, base_from_x: np.ndarray) -> np.ndarray:

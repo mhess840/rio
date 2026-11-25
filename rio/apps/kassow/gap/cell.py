@@ -36,7 +36,7 @@ from scipy.spatial.transform import Rotation
 
 from rio.apps.kassow.camera_calibration import CameraCalibration
 
-from .twin import JAW_STROKE_M, REAL_TCP_OFFSET_M, Frames, from_se3, se3
+from .twin import JAW_STROKE_M, TCP_OFFSET_M, Frames, from_se3, se3
 from .workflow import Stopped
 
 CONTROL_DT_S = 0.02
@@ -351,7 +351,7 @@ class CellTools:
         if not hasattr(kin, "model_tcp"):
             return
         flange = self.arm.world_flange()
-        p_real = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, REAL_TCP_OFFSET_M]
+        p_real = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
         p_model, r_model = kin.model_tcp(q)
         offset_p = p_real - p_model
         offset_r = Rotation.from_matrix(flange[:3, :3] @ r_model.as_matrix().T)
@@ -365,7 +365,7 @@ class CellTools:
         """The TCP (between the pads) in the world, through the real flange and adapter plate."""
         flange = self.arm.world_flange()
         tcp = flange.copy()
-        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, REAL_TCP_OFFSET_M]
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
         return {"pose": se3(tcp)}
 
     def get_gripper(self) -> dict[str, Any]:
@@ -445,7 +445,7 @@ class DryArm:
         p, r = self.kin.tcp(self.q)
         out = np.eye(4)
         out[:3, :3] = r.as_matrix()
-        out[:3, 3] = p - r.apply([0.0, 0.0, REAL_TCP_OFFSET_M])
+        out[:3, 3] = p - r.apply([0.0, 0.0, TCP_OFFSET_M])
         return out
 
     def follow(self, path: np.ndarray, dt: float, should_stop: Callable[[], bool]) -> None:

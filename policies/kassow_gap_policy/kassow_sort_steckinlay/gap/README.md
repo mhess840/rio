@@ -399,6 +399,34 @@ Der SAM-3.1-API-Key liegt in `~/.config/sam3/api_key` (oder `$MODEL_API_KEY`).
     Offen für die Randkollision: Gibt es eine Adapterplatte zwischen Flansch und AG95 (Foto: Platte mit
     ArUco und Kameraring)?
 
+26. **Echte Kinematik und Abstandshalter (2026-11-25).** Ursache der Randkollision am echten Aufbau gefunden.
+    - Zwischen Flansch und AG95 sitzen **17 mm Abstandshalter + 5 mm Kamerahalter = 22 mm** (vom Nutzer
+      gemessen). In der Sim saß der Greifer direkt am Flansch. Der TCP war mit 0,19 m angenommen und ist
+      jetzt 0,212 m (`kin.py` `TCP_OFFSET`, `scene.py` `tcp_offset`). In `assets/kr1018.xml` sitzt der Greifer
+      22 mm weiter vorn, mit einem Zylinder `ag95_spacer` als Kollisionskörper.
+    - Die **Kinematik-Kalibrierung des echten Roboters** (`~/kassow_kr1018_calibrated/model.urdf`, Kassow
+      kincal, RUID 3726823544) steckt jetzt in `kr1018.xml`, `kr1018_ag95.urdf` und `kassow_kr1018/kr1018.urdf`.
+      Erzeugt mit `../run/apply_calibrated_kinematics.py`. Gegenüber dem Nominalmodell: TCP etwa 5 mm
+      (max. 5,4 mm) und 0,7–0,85° anders, 1,7–2,2 mm tiefer. MJCF und Kalibrierung stimmen auf < 1e-8 m
+      überein. Alte Dateien: `../run/before_calibrated_kinematics/`.
+    - **Kollision nachgebildet:** GaP so gefahren wie am echten Roboter (Kinematik mit TCP 0,19 m, Greifer
+      mit Abstandshalter, `KASSOW_TCP_M=0.19`). Bei Seed 74 (33°) fährt der rechte Finger 10,6 mm unter die
+      Randoberkante und berührt den Rand (−0,4 mm). Bei Seed 50 (23°) bleiben 4 mm. Mit TCP 0,212 m bleiben
+      bei 33° 11,2 mm (`../run/rim_clearance_ep74_oldTCP_as_real.json`, `_calibrated.json`, Videos
+      `../run/rim_ep74_oldTCP_as_real.mp4`, `../run/rim_ep74_calibrated.mp4`).
+    - **Demo-Aufbau ≠ heutige Zelle:** Die echten Demo-Gelenkwinkel greifen in der heutigen Zelle daneben.
+      Das Overlay mit dem echten Overview-Bild (`../run/overlay_demo_calibrated.jpg`) zeigt: Der Arm passt,
+      Kiste und Schale standen bei der Aufnahme woanders. Die Greifposen (`plan_grasp.GRASP`) bleiben deshalb
+      die bisherigen, in der Sim getesteten (Schachtel-relativ). `../run/keyposes_calibrated_on_current_layout.json`
+      ist nur zur Dokumentation da.
+    - **Neigungsschätzung repariert:** Ob eine Wand die Schachtel verdeckt, entschied der Fit über den Abstand
+      der Mittelpunkte zur Kamera. Der dünnere Rand fiel dabei um 3 mm heraus, der Fit verglich die ganze
+      Schachtel mit dem sichtbaren Teil (IoU 0,57) und hing an Startwerten. Jetzt gibt es einen Tiefentest pro
+      Pixel (`vision.box_depth`), die IoU liegt bei 0,96–0,99. Overview allein, 10 Seeds: 0,4–1,3° daneben
+      (vorher bis 3,6°), leicht zu steil (`../run/probe_perception_calibrated.log`).
+    - **Anforderung des Nutzers (2026-11-25):** Die Neigung muss nur auf **±5°** stimmen. Die Schätzung liegt
+      deutlich darunter. Weiter daran zu feilen lohnt sich nicht.
+
 ## 6. Nächste Schritte
 
 1. **Protokoll mit dem Kollegen festlegen:** Startlage (fest), Erfolgsprüfung (`placement`), Episodenzahl,
