@@ -26,7 +26,7 @@ import hashlib
 import json
 import os
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -169,31 +169,120 @@ def from_se3(pose: dict) -> np.ndarray:
     return out
 
 
-def carton_xform(tilt_deg: float, yaw_deg: float = _CARTON_YAW_DEG, dx: float = 0.0, dy: float = 0.0) -> tuple:
+@dataclass(frozen=True)
+class Tray:
+    """The black foam tray: the walls that can hide the carton, and how the carton rests in it.
+
+    Attributes:
+        walls: ``(name, half extents, centre)`` of each wall slab, work-surface frame (m).
+        floor_z: Top of the pocket floor, where the carton's bottom-back edge stands.
+        rim_z: Height of the edge the carton's back face leans on.
+        rim_y: Where that edge meets the back face (at the demonstrated tilt).
+        carton_x: The carton's centre along the tray.
+    """
+
+    walls: tuple
+    floor_z: float
+    rim_z: float
+    rim_y: float
+    carton_x: float
+
+    @classmethod
+    def twin(cls) -> Tray:
+        """The tray as ``scene.py`` and ``kassow_task.py`` build it."""
+        return cls(_TRAY_WALLS, _TRAY_FLOOR_Z, _RIM_Z, _RIM_Y, _CARTON_X)
+
+    @classmethod
+    def measured(cls, table_size_in: tuple[float, float], m: dict) -> Tray:
+        """The tray from tape measures in table inches (``TRAY_MEASURED`` holds the 2026-11-24 ones).
+
+        The carton rests on it as in ``kassow_task.carton_xform``: its back face leans on the rim, its
+        bottom-back edge stands on the pocket floor. The rim keeps its place relative to the tray's front
+        edge (``scene.py``: 0.044 m in from the outer front face, the foam lining) and its height is the
+        wall top; the carton keeps its place relative to the tray's middle.
+        """
+        inch = 0.0254
+        half_x, half_y = (0.5 * v for v in table_size_in)
+        x0, x1 = (m["front_left"][0] - half_x) * inch, (m["front_right_x"] - half_x) * inch
+        y0, y1 = (m["front_left"][1] - half_y) * inch, (m["back_y"] - half_y) * inch
+        top, divider_top = m["wall_top"] * inch, m["divider_top"] * inch
+        cx = 0.5 * (x0 + x1)
+        side, end, divider = 0.003, 0.007, 0.006  # wall half thicknesses as in scene.py
+        walls = (
+            *(
+                (
+                    f"tray_side_{s}",
+                    (side, 0.5 * (y1 - y0), 0.5 * top),
+                    (cx + s * (0.5 * (x1 - x0) - side), 0.5 * (y0 + y1), 0.5 * top),
+                )
+                for s in (-1, 1)
+            ),
+            ("tray_end_-1", (0.5 * (x1 - x0) - 2 * side, end, 0.5 * top), (cx, y0 + end, 0.5 * top)),
+            ("tray_end_1", (0.5 * (x1 - x0) - 2 * side, end, 0.5 * top), (cx, y1 - end, 0.5 * top)),
+            (
+                "pocket_divider",
+                (0.5 * (x1 - x0) - 2 * side, divider, 0.5 * divider_top),
+                (cx, y0 + m["divider_from_front"] * inch, 0.5 * divider_top),
+            ),
+        )
+        twin_front = _TRAY_Y - _TRAY_HALF[1]
+        return cls(
+            walls=walls,
+            floor_z=top - m["floor_below_top"] * inch,
+            rim_z=top,
+            rim_y=y0 + (_RIM_Y - twin_front),
+            carton_x=cx + (_CARTON_X - _TRAY_X),
+        )
+
+
+TRAY_MEASURED = {
+    "front_left": (29.0, 21.5),
+    "front_right_x": 38.375,
+    "back_y": 35.5,
+    "wall_top": 4.25,
+    "divider_from_front": 7.75,
+    "divider_top": 4.0,
+    "floor_below_top": 3.25,
+}
+"""The tray, tape-measured by the user on 2026-11-24 (table inches; outer corners at the table, heights above it)."""
+
+
+def carton_xform(
+    tilt_deg: float, yaw_deg: float = _CARTON_YAW_DEG, dx: float = 0.0, dy: float = 0.0, tray: Tray | None = None
+) -> tuple:
     """The carton resting in the tray at ``tilt_deg`` from vertical, work-surface frame (x, y, z, qx, qy, qz, qw).
 
     Same construction as ``kassow_task.carton_xform``: the back face through the tray rim, the bottom-back
-    edge on the tray floor.
+    edge on the pocket floor. ``tray`` None is the twin's tray.
     """
+    tray = tray or Tray.twin()
     rot = Rotation.from_euler("xz", [tilt_deg, yaw_deg], degrees=True)  # about x, then about the fixed z
-    edge = np.array([_CARTON_X + dx, _RIM_Y + (_RIM_Z - _TRAY_FLOOR_Z) * np.tan(np.radians(tilt_deg)) + dy, _TRAY_FLOOR_Z])
+    edge = np.array(
+        [tray.carton_x + dx, tray.rim_y + (tray.rim_z - tray.floor_z) * np.tan(np.radians(tilt_deg)) + dy, tray.floor_z]
+    )
     center = edge - rot.apply([0.0, -_CARTON_HALF[1], -_CARTON_HALF[2]])
     return (*center.tolist(), *rot.as_quat().tolist())
 
 
 @dataclass(frozen=True)
 class FixtureShift:
-    """How far the real crate and tray stand from where ``scene.py`` puts them (work-surface frame, m).
+    """Where the real crate and tray stand, against ``scene.py`` (work-surface frame, m).
 
     ``scene.py`` registered the crate and tray to the recorded grasp and release poses. The cell's
     own tape measures (``scene.json`` ``objects``, 2026-11-23, checked against depth within about
-    1 in) put the crate 0.116 m and the tray 0.055 m further from the robot; the camera images of
-    2026-11-24 agree with the tape measures. The crate's tilt follows from its 10.5 cm support: 16.4 deg.
+    1 in) put the crate 0.116 m further from the robot; the camera images of 2026-11-24 agree. The
+    crate's tilt follows from its 10.5 cm support (16.4 deg). The tray was re-measured on 2026-11-24
+    (``TRAY_MEASURED``): its walls are 0.108 m high, not 0.154 m, and its pocket floor is at 0.025 m.
+
+    Attributes:
+        crate: Shift of the crate frame from ``scene.py`` in x and y.
+        crate_tilt_deg: The crate's tilt about the table's x axis.
+        tray: The tray's walls and the carton's rest geometry.
     """
 
     crate: tuple[float, float] = (0.0, 0.0)
-    tray: tuple[float, float] = (0.0, 0.0)
     crate_tilt_deg: float = _CRATE_TILT_DEG
+    tray: Tray = field(default_factory=Tray.twin)
 
     @classmethod
     def measured(cls, scene: dict) -> FixtureShift:
@@ -206,11 +295,10 @@ class FixtureShift:
             return np.array([box["x_from"] - half_x, box["y_from"] - half_y]) * 0.0254
 
         crate = corner("crate") - [_CRATE_ORIGIN[0] - _CRATE_HALF_X, _CRATE_ORIGIN[1]]
-        tray = corner("pickup_tray") - [_TRAY_X - _TRAY_HALF[0], _TRAY_Y - _TRAY_HALF[1]]
         return cls(
             crate=(float(crate[0]), float(crate[1])),
-            tray=(float(tray[0]), float(tray[1])),
             crate_tilt_deg=float(np.degrees(np.arcsin(CRATE_SUPPORT_M / CRATE_DEPTH_M))),
+            tray=Tray.measured(tuple(scene["table"]["size_in"]), TRAY_MEASURED),
         )
 
 
@@ -226,16 +314,16 @@ def kassow_task_module(folder: Path, shift: FixtureShift | None = None) -> types
         shift: Where the real crate and tray stand relative to ``scene.py``; None keeps ``scene.py``.
     """
     shift = shift or FixtureShift()
-    tray_dx, tray_dy = shift.tray
+    tray = shift.tray
 
     class StaticSpec:  # calib.tray_walls() selects specs by this class name
         def __init__(self, name: str, half: tuple, at: tuple) -> None:
             self.name = name
-            self.xform = (at[0] + tray_dx, at[1] + tray_dy, at[2], 0.0, 0.0, 0.0, 1.0)
+            self.xform = (*at, 0.0, 0.0, 0.0, 1.0)
             self.shape = types.SimpleNamespace(half_extents=half)
 
     def shifted_carton(tilt_deg: float, yaw_deg: float = _CARTON_YAW_DEG, dx: float = 0.0, dy: float = 0.0) -> tuple:
-        return carton_xform(tilt_deg, yaw_deg, dx + tray_dx, dy + tray_dy)
+        return carton_xform(tilt_deg, yaw_deg, dx, dy, tray)
 
     height = float(scene_data(folder)["table"]["height_above_floor_m"])
     twin = types.SimpleNamespace(
@@ -243,7 +331,7 @@ def kassow_task_module(folder: Path, shift: FixtureShift | None = None) -> types
         crate_origin=np.array(_CRATE_ORIGIN) + np.array([*shift.crate, 0.0]),
         crate_rotation=Rotation.from_euler("x", shift.crate_tilt_deg, degrees=True),
         START_TILT_DEG=START_TILT_DEG,
-        scene=types.SimpleNamespace(_specs=[StaticSpec(n, h, a) for n, h, a in _TRAY_WALLS]),
+        scene=types.SimpleNamespace(_specs=[StaticSpec(n, h, a) for n, h, a in tray.walls]),
     )
     module = types.ModuleType("kassow_task")
     module.__doc__ = "rio.apps.kassow.gap.twin: the GaP twin's fixed geometry for the real cell"

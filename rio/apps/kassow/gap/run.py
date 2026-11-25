@@ -130,11 +130,13 @@ def setup(args: Args) -> Setup:
     scene = scene_data(folder)
     shift = FixtureShift.measured(scene) if args.fixtures == "measured" else FixtureShift()
     logger.info(
-        "fixtures: {} (crate {} m tilt {:.1f} deg, tray {} m from scene.py)",
+        "fixtures: {} (crate {} m from scene.py, tilt {:.1f} deg; tray rim z {:.3f} floor z {:.3f} rim y {:.4f})",
         args.fixtures,
         np.round(shift.crate, 4).tolist(),
         shift.crate_tilt_deg,
-        np.round(shift.tray, 4).tolist(),
+        shift.tray.rim_z,
+        shift.tray.floor_z,
+        shift.tray.rim_y,
     )
     install_shims(kassow_task_module(folder, shift))
     sys.path.insert(0, str(folder / "gap"))  # calib, vision, sam31, as perception.py does
