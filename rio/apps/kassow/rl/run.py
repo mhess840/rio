@@ -80,6 +80,9 @@ class Args:
     """KassowArm ``qd`` slew limit for this runner (README: at least 5 rad/s^2)."""
     max_joint_speed: float = 1.5
     """KassowArm ``max_motor_speed`` for this runner; the student moves up to 1.4 rad/s."""
+    brake_accel: float | None = None
+    """Slow mode: cap the follower's speed so the arm can stop before each target at this deceleration (rad/s^2);
+    use about 0.8 x ``max_joint_accel``. None: off (the targets are followed as the sim's PD would)."""
     follow_kp: float = 10.0
     """Follower gain (1/s) that pulls the arm back onto the interpolated target."""
     follow_max_correction: float = 0.15
@@ -156,10 +159,21 @@ class TargetFollower:
         max_correction: Bound of the correction (rad/s).
         max_speed: Bound of the commanded joint speed (rad/s).
         step_s: Spacing of the targets (s).
+        brake_accel: When set, never faster than the arm can stop before the newest target at this deceleration
+            (``|qd| <= sqrt(2 * brake_accel * |target - q|)``), so a slew-limited arm cannot overshoot it.
     """
 
-    def __init__(self, q0: np.ndarray, kp: float, max_correction: float, max_speed: float, step_s: float = STEP_S):
+    def __init__(
+        self,
+        q0: np.ndarray,
+        kp: float,
+        max_correction: float,
+        max_speed: float,
+        step_s: float = STEP_S,
+        brake_accel: float | None = None,
+    ):
         self.kp, self.max_correction, self.max_speed, self.step_s = kp, max_correction, max_speed, step_s
+        self.brake_accel = brake_accel
         q0 = np.asarray(q0, dtype=float)
         self._lock = threading.Lock()
         self._prev, self._target, self._t_set = q0.copy(), q0.copy(), -np.inf
@@ -181,8 +195,14 @@ class TargetFollower:
             ref = self._reference(now)
             moving = now - self._t_set < self.step_s
             ff = (self._target - self._prev) / self.step_s if moving else np.zeros_like(ref)
-        corr = np.clip(self.kp * (ref - np.asarray(q, dtype=float)), -self.max_correction, self.max_correction)
-        return np.clip(ff + corr, -self.max_speed, self.max_speed)
+            target = self._target.copy()
+        q = np.asarray(q, dtype=float)
+        corr = np.clip(self.kp * (ref - q), -self.max_correction, self.max_correction)
+        qd = np.clip(ff + corr, -self.max_speed, self.max_speed)
+        if self.brake_accel is not None:
+            cap = np.sqrt(2.0 * self.brake_accel * np.abs(target - q))
+            qd = np.clip(qd, -cap, cap)
+        return qd
 
 
 class FollowerThread(threading.Thread):
@@ -367,7 +387,9 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
     pi.step({role: latest(role)[0] for role in ROLES}, q0, np.zeros(7), w0)
     torch.cuda.synchronize()
     pi.reset(q0, w0)
-    follower = TargetFollower(q0, args.follow_kp, args.follow_max_correction, args.max_joint_speed)
+    follower = TargetFollower(
+        q0, args.follow_kp, args.follow_max_correction, args.max_joint_speed, brake_accel=args.brake_accel
+    )
     thread = None
     if not dry:
         thread = FollowerThread(env.robot.arm, follower)
@@ -397,6 +419,9 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
                 raise RuntimeError(
                     f"step {pi.t}: target {np.round(target, 3).tolist()} fails the checks (q {np.round(q, 3).tolist()})"
                 )
+            measured_height = tcp_height(q)
+            if measured_height < FLOOR_CLEARANCE_M:
+                raise RuntimeError(f"step {pi.t}: the TCP is {1000 * measured_height:.0f} mm above the table (< 20)")
             if height < FLOOR_CLEARANCE_M:
                 raise RuntimeError(f"step {pi.t}: target puts the TCP {1000 * height:.0f} mm above the table (< 20)")
             if not dry:
@@ -476,7 +501,8 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
         "camera_serials": {r: calibrations[r].serial for r in ROLES},
         "kassow_arm": {"controller": "joint_vel", "max_joint_accel": args.max_joint_accel,
                        "max_motor_speed": args.max_joint_speed, "lowpass_alpha": None},
-        "follower": {"kp": args.follow_kp, "max_correction": args.follow_max_correction, "tick_s": FOLLOW_TICK_S},
+        "follower": {"kp": args.follow_kp, "max_correction": args.follow_max_correction, "tick_s": FOLLOW_TICK_S,
+                     "brake_accel": args.brake_accel},
     })  # fmt: skip
     started = time.time()
     with ExitStack() as stack:

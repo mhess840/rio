@@ -50,3 +50,33 @@ def test_correction_pulls_a_lagging_arm_back():
     follower = TargetFollower(np.zeros(7), kp=10.0, max_correction=0.15, max_speed=1.5)
     qd = follower.velocity(np.full(7, -0.01), 1.0)  # holding 0, arm 10 mrad behind
     np.testing.assert_allclose(qd, 0.1)
+
+
+def test_brake_cap_keeps_a_slew_limited_arm_from_overshooting():
+    """Targets sweep down at 1 rad/s and turn back; the arm's speed changes at most 1.5 rad/s^2 (KassowArm's slew
+    limit). Without the cap the arm runs past the lowest target (as on the real cell, 30 Nov); with it, it does not."""
+    sweep = np.concatenate([np.linspace(0, -1.0, 21), np.linspace(-1.0, -0.9, 4)])
+    targets = [np.full(7, x) for x in sweep]
+
+    def overshoot(brake):
+        q, v, t = np.zeros(7), np.zeros(7), 0.0
+        follower = TargetFollower(q, kp=10.0, max_correction=0.15, max_speed=1.5, brake_accel=brake)
+        lowest = 0.0
+
+        def tick():
+            nonlocal q, v, t, lowest
+            cmd = follower.velocity(q, t)
+            v = v + np.clip(cmd - v, -0.015, 0.015)
+            q, t = q + v * 0.01, t + 0.01
+            lowest = min(lowest, float(q.min()))
+
+        for target in targets:
+            follower.set_target(target, t)
+            for _ in range(5):
+                tick()
+        for _ in range(300):
+            tick()
+        return -1.0 - lowest
+
+    assert overshoot(None) > 0.1
+    assert overshoot(1.0) < 0.0
