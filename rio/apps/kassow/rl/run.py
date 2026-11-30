@@ -9,6 +9,7 @@ follower turns the newest 20 Hz target into joint velocities, as a PD set-point 
 reached within its 50 ms step, nothing is smoothed). Commands::
 
     uv run python -m rio.apps.kassow.rl check          # package selftest on the GPU, no hardware
+    uv run python -m rio.apps.kassow.rl home           # moveJ to the home pose, gripper 67 mm, one frame per camera
     uv run python -m rio.apps.kassow.rl dry            # cameras + arm state, step() at 20 Hz, nothing sent
     uv run python -m rio.apps.kassow.rl run --note ..  # start moveJ, then the student for --seconds
 
@@ -55,6 +56,9 @@ LATE_STEP_S = 0.075
 MAX_LATE_STEPS = 5
 FLOOR_CLEARANCE_M = 0.02
 RELEASE_WIDTH_M = 0.03
+GRIPPER_DEADBAND_M = 0.005
+"""Send a new AG95 target only when the student's opening moved this far from the last one sent: each new Modbus
+target restarts the AG95's move, and 20 Hz updates kept it from getting anywhere (sim agent, 2026-11-30)."""
 DEFAULT_PACKAGE = Path.home() / "rl_policy_2026-11-30" / "kassow_rl_policy"
 
 
@@ -62,7 +66,7 @@ DEFAULT_PACKAGE = Path.home() / "rl_policy_2026-11-30" / "kassow_rl_policy"
 class Args:
     """RL student rollout on the Kassow cell."""
 
-    command: tyro.conf.Positional[Literal["check", "dry", "run"]] = "check"
+    command: tyro.conf.Positional[Literal["check", "home", "dry", "run"]] = "check"
     package: Path = DEFAULT_PACKAGE
     """The unpacked ``kassow_rl_policy`` folder (policy.py, student.pt, limits.json, selftest/)."""
     gpu: int = 1
@@ -83,6 +87,8 @@ class Args:
     brake_accel: float | None = None
     """Slow mode: cap the follower's speed so the arm can stop before each target at this deceleration (rad/s^2);
     use about 0.8 x ``max_joint_accel``. None: off (the targets are followed as the sim's PD would)."""
+    gripper_deadband_m: float = GRIPPER_DEADBAND_M
+    """Smallest change of the student's opening (m) that is sent to the AG95."""
     follow_kp: float = 10.0
     """Follower gain (1/s) that pulls the arm back onto the interpolated target."""
     follow_max_correction: float = 0.15
@@ -398,6 +404,7 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
             "image_age_s", "tcp_height_m", "images")  # fmt: skip
     log: dict[str, list] = {k: [] for k in keys}
     late, closed_once, release_s, reason = 0, False, None, "time"
+    gripper_sent: float | None = None
     t_start = time.perf_counter()
     next_t = t_start
     logger.info("loop {} s, {}, start q {}", args.seconds, "DRY" if dry else "MOVING", np.round(q0, 4).tolist())
@@ -426,7 +433,9 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
                 raise RuntimeError(f"step {pi.t}: target puts the TCP {1000 * height:.0f} mm above the table (< 20)")
             if not dry:
                 follower.set_target(target, time.perf_counter())
-                env.robot.move_gripper(float(np.clip(width_cmd / FULL_OPEN_M, 0.0, 1.0)), _rt_now() + 0.05)
+                if gripper_sent is None or abs(width_cmd - gripper_sent) > args.gripper_deadband_m:
+                    env.robot.move_gripper(float(np.clip(width_cmd / FULL_OPEN_M, 0.0, 1.0)), _rt_now() + 0.05)
+                    gripper_sent = width_cmd
             elapsed = time.perf_counter() - t_start
             closed_once |= width < RELEASE_WIDTH_M
             if closed_once and release_s is None and width_cmd > RELEASE_WIDTH_M:
@@ -503,16 +512,29 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
                        "max_motor_speed": args.max_joint_speed, "lowpass_alpha": None},
         "follower": {"kp": args.follow_kp, "max_correction": args.follow_max_correction, "tick_s": FOLLOW_TICK_S,
                      "brake_accel": args.brake_accel},
+        "gripper_deadband_m": args.gripper_deadband_m,
     })  # fmt: skip
     started = time.time()
+    summary: dict[str, Any]
     with ExitStack() as stack:
         env = stack.enter_context(live_env(args))
         if args.command == "run" and args.record_video:
             stack.enter_context(ProprioRecorder(env, log_dir / "proprio.npz", hz=args.proprio_hz))
         video = log_dir / "video" if args.command == "run" and args.record_video else None
         latest = stack.enter_context(cameras(calibrations, args, video))
-        if args.command == "run" and args.start and not move_to_home(env, args):
-            summary: dict[str, Any] = {"end": "start pose not reached"}
+        if args.command == "home":
+            import cv2
+
+            landed = move_to_home(env, args)
+            frames_dir = log_dir / "frames"
+            frames_dir.mkdir(exist_ok=True)
+            for role in ROLES:
+                rgb, _ = latest(role)
+                cv2.imwrite(str(frames_dir / f"{role}.png"), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+            summary = {"end": "time" if landed else "start pose not reached",
+                                       "gripper_width_m": gripper_width_m(env)}  # fmt: skip
+        elif args.command == "run" and args.start and not move_to_home(env, args):
+            summary = {"end": "start pose not reached", "steps": 0}
         else:
             summary = run_loop(args, policy_module, env, latest, log_dir)
     summary["wall_s"] = time.time() - started
