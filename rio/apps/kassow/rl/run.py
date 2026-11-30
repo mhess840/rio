@@ -1,0 +1,524 @@
+# SPDX-FileCopyrightText: 2026 RIO Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""Rollout of the sim-trained RL student (``kassow_rl_policy``, 2026-11-30) on the Kassow cell.
+
+The student reads three RGB cameras and the joints at 20 Hz and returns a joint position target and an AG95
+opening (``policy.StudentPolicy`` of the package, unchanged). The arm runs rio's ``joint_vel`` controller: a 100 Hz
+follower turns the newest 20 Hz target into joint velocities, as a PD set-point would in the sim (each target is
+reached within its 50 ms step, nothing is smoothed). Commands::
+
+    uv run python -m rio.apps.kassow.rl check          # package selftest on the GPU, no hardware
+    uv run python -m rio.apps.kassow.rl dry            # cameras + arm state, step() at 20 Hz, nothing sent
+    uv run python -m rio.apps.kassow.rl run --note ..  # start moveJ, then the student for --seconds
+
+Only GPU ``--gpu`` (default 1) is used. KassowArm limits for this runner only: ``max_joint_accel`` 5 rad/s^2 (the
+sim's limiter), ``max_motor_speed`` 1.5 rad/s (the student moves up to 1.4 rad/s), no low-pass. Nothing in rio-hw or
+the GaP runner changes. Logs go to ``experiments/rl/<time>_<command>/``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+import tyro
+from loguru import logger
+
+from rio.apps.kassow.camera_calibration import CameraCalibration, load_camera_calibrations
+from rio.apps.kassow.experiments import experiments_root
+
+ROLES = ("overview", "jev", "wrist")
+CAMERA_ADDRS = {"wrist": "127.0.0.1:5160", "overview": "127.0.0.1:5161", "jev": "127.0.0.1:5162"}
+JEV_COLOR = {"exposure": 166.0, "gain": 64.0, "white_balance": 4600.0}
+"""The jev colour the GaP series held (``gap.run.JEV_COLOR``), so both policies see the same camera settings."""
+HOME_Q = np.array([5.4489, 0.0628, 3.1436, 2.4963, -0.1175, 0.3172, 1.6048])
+"""Start pose of every sim episode (README section 5), the GaP home."""
+HOME_WIDTH_M = 0.067
+FULL_OPEN_M = 0.095
+"""AG95 opening at 1000 per mille (README: ``width_m / 0.095 * 1000``)."""
+STUDENT_SHA256_PREFIX = "f4273c7d"
+STEP_S = 0.05
+FOLLOW_TICK_S = 0.01
+LATE_STEP_S = 0.075
+MAX_LATE_STEPS = 5
+FLOOR_CLEARANCE_M = 0.02
+RELEASE_WIDTH_M = 0.03
+DEFAULT_PACKAGE = Path.home() / "rl_policy_2026-11-30" / "kassow_rl_policy"
+
+
+@dataclass
+class Args:
+    """RL student rollout on the Kassow cell."""
+
+    command: tyro.conf.Positional[Literal["check", "dry", "run"]] = "check"
+    package: Path = DEFAULT_PACKAGE
+    """The unpacked ``kassow_rl_policy`` folder (policy.py, student.pt, limits.json, selftest/)."""
+    gpu: int = 1
+    """nvidia-smi index of the only GPU this runner may use."""
+    seconds: float = 15.0
+    """dry / run: length of the 20 Hz loop (README: end after 15 s)."""
+    delay_steps: int = 1
+    """Command buffer of ``StudentPolicy`` (README: keep 1)."""
+    note: str = ""
+    """run: the operator's description of the start state (tilt, ...), stored in ``manifest.json``."""
+    start: bool = True
+    """run: moveJ to the home pose and open the gripper to 67 mm before the loop."""
+    home_joint_speed: float = 0.15
+    max_joint_accel: float = 5.0
+    """KassowArm ``qd`` slew limit for this runner (README: at least 5 rad/s^2)."""
+    max_joint_speed: float = 1.5
+    """KassowArm ``max_motor_speed`` for this runner; the student moves up to 1.4 rad/s."""
+    follow_kp: float = 10.0
+    """Follower gain (1/s) that pulls the arm back onto the interpolated target."""
+    follow_max_correction: float = 0.15
+    """Bound of the follower's correction (rad/s)."""
+    jev_fps: int = 15
+    """jev camera rate. The GaP runner uses 6 (USB 2); the student was trained with images at most 100 ms old."""
+    jev_auto_color: bool = False
+    record_video: bool = True
+    proprio_hz: float = 50.0
+    clear_alarms: bool = False
+    mw: str = "Thread"
+
+
+# --- GPU and package -----------------------------------------------------------------------------------------------
+
+
+def pin_gpu(index: int) -> str:
+    """Make GPU ``index`` (nvidia-smi numbering) the only visible CUDA device; return its UUID.
+
+    Must run before torch is imported.
+    """
+    if "torch" in sys.modules:
+        raise RuntimeError("pin_gpu must run before torch is imported")
+    out = subprocess.run(
+        ["nvidia-smi", "--query-gpu=index,uuid", "--format=csv,noheader"], capture_output=True, text=True, check=True
+    ).stdout
+    uuids = {int(i): u.strip() for i, u in (line.split(",") for line in out.strip().splitlines())}
+    if index not in uuids:
+        raise SystemExit(f"no GPU {index} (found {sorted(uuids)})")
+    os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(index)
+    return uuids[index]
+
+
+def check_gpu(uuid: str) -> str:
+    """Confirm torch sees exactly the pinned GPU; return its name."""
+    import torch
+
+    if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
+        raise SystemExit(f"expected one visible CUDA device, torch sees {torch.cuda.device_count()}")
+    props = torch.cuda.get_device_properties(0)
+    if str(props.uuid) not in uuid:
+        raise SystemExit(f"torch runs on {props.uuid}, not the pinned {uuid}")
+    return props.name
+
+
+def load_package(folder: Path) -> tuple[Any, str]:
+    """Import the package's ``policy`` module; return it and the checkpoint's sha256."""
+    folder = folder.expanduser().resolve()
+    for name in ("policy.py", "student.pt", "limits.json"):
+        if not (folder / name).exists():
+            raise SystemExit(f"{folder} has no {name}")
+    digest = hashlib.sha256((folder / "student.pt").read_bytes()).hexdigest()
+    if not digest.startswith(STUDENT_SHA256_PREFIX):
+        raise SystemExit(f"student.pt sha256 {digest[:12]}..., the README names {STUDENT_SHA256_PREFIX}...")
+    sys.path.insert(0, str(folder))
+    import policy  # ty: ignore[unresolved-import]  # the package's reference implementation
+
+    return policy, digest
+
+
+# --- following the 20 Hz targets -----------------------------------------------------------------------------------
+
+
+class TargetFollower:
+    """Turns 20 Hz joint position targets into 100 Hz joint velocities (``joint_vel`` controller).
+
+    Each new target is reached along a straight line within one control step, like a PD set-point in the sim:
+    ``qd = (target - previous) / step + clip(kp * (reference - q))``. Between targets the arm holds the last one.
+
+    Args:
+        q0: Measured joints when the follower starts; the first reference.
+        kp: Gain of the correction toward the reference (1/s).
+        max_correction: Bound of the correction (rad/s).
+        max_speed: Bound of the commanded joint speed (rad/s).
+        step_s: Spacing of the targets (s).
+    """
+
+    def __init__(self, q0: np.ndarray, kp: float, max_correction: float, max_speed: float, step_s: float = STEP_S):
+        self.kp, self.max_correction, self.max_speed, self.step_s = kp, max_correction, max_speed, step_s
+        q0 = np.asarray(q0, dtype=float)
+        self._lock = threading.Lock()
+        self._prev, self._target, self._t_set = q0.copy(), q0.copy(), -np.inf
+
+    def set_target(self, target: np.ndarray, now: float) -> None:
+        """Take the newest target; the line starts where the reference stands now."""
+        with self._lock:
+            self._prev = self._reference(now)
+            self._target = np.asarray(target, dtype=float).copy()
+            self._t_set = now
+
+    def _reference(self, now: float) -> np.ndarray:
+        frac = min(1.0, max(0.0, (now - self._t_set) / self.step_s))
+        return self._prev + frac * (self._target - self._prev)
+
+    def velocity(self, q: np.ndarray, now: float) -> np.ndarray:
+        """Joint velocity for this tick from the measured joints ``q``."""
+        with self._lock:
+            ref = self._reference(now)
+            moving = now - self._t_set < self.step_s
+            ff = (self._target - self._prev) / self.step_s if moving else np.zeros_like(ref)
+        corr = np.clip(self.kp * (ref - np.asarray(q, dtype=float)), -self.max_correction, self.max_correction)
+        return np.clip(ff + corr, -self.max_speed, self.max_speed)
+
+
+class FollowerThread(threading.Thread):
+    """Sends the follower's velocity to the arm every ``FOLLOW_TICK_S`` until stopped; zeros on the way out."""
+
+    def __init__(self, arm: Any, follower: TargetFollower) -> None:
+        super().__init__(name="rl-follower", daemon=True)
+        self.arm, self.follower = arm, follower
+        self.stop_event = threading.Event()
+        self.error: BaseException | None = None
+
+    def run(self) -> None:
+        from rio_hw import time as rtime
+
+        try:
+            while not self.stop_event.is_set():
+                now = rtime.now()
+                state = self.arm.get_state()
+                if int(state.get("alarm_code", 0) or 0):
+                    raise RuntimeError(f"KORD alarm 0x{int(state['alarm_code']):08x}")
+                qd = self.follower.velocity(np.asarray(state["joint_q"], dtype=float), time.perf_counter())
+                self.arm.speedJ(qd.tolist(), now + FOLLOW_TICK_S)
+                rtime.sleep(max(0.0, FOLLOW_TICK_S - (rtime.now() - now)))
+        except BaseException as error:  # the main loop checks it every step
+            self.error = error
+        finally:
+            for _ in range(10):  # the slew limiter brings qd to zero
+                self.arm.speedJ([0.0] * 7, rtime.now() + FOLLOW_TICK_S)
+                rtime.sleep(FOLLOW_TICK_S)
+
+
+# --- cameras and robot ---------------------------------------------------------------------------------------------
+
+
+@contextmanager
+def cameras(calibrations: dict[str, CameraCalibration], args: Args, video_dir: Path | None):
+    """Start the three RealSense nodes; yield ``latest(role) -> (rgb, age_s)`` (newest frame, never waits)."""
+    from rio_hw import time as rtime
+    from rio_hw.middleware import ServerManager
+
+    from rio.apps.kassow.jev_ask import CAMERA_WARMUP_S, fresh_frame
+    from rio.cfg import Camera
+    from rio.envs.factory import make_cameras
+
+    fps = {"wrist": 15, "overview": 15, "jev": args.jev_fps}
+    specs = {
+        role: Camera(
+            addr=CAMERA_ADDRS[role],
+            cam_type="Realsense",
+            serial=calibrations[role].serial,
+            model="D400",
+            enable_depth=False,
+            hardware_reset=False,
+            freq=fps[role],
+            resolution=(calibrations[role].height, calibrations[role].width),
+            resolution_depth=(calibrations[role].height, calibrations[role].width),
+        )
+        for role in ROLES
+    }
+    servers, clients = make_cameras(args.mw, specs)
+    with ExitStack() as stack:
+        stack.enter_context(ServerManager(args.mw, list(servers.values())))
+        live = {role: stack.enter_context(clients[role]()) for role in ROLES}
+        if not args.jev_auto_color:
+            live["jev"].set_exposure(JEV_COLOR["exposure"], JEV_COLOR["gain"])
+            live["jev"].set_white_balance(JEV_COLOR["white_balance"])
+        for cam in live.values():
+            fresh_frame(cam, max_age_s=1.0)
+        rtime.sleep(CAMERA_WARMUP_S)
+        if video_dir is not None:
+            from rio.data.video_record import CameraVideoRecorder
+
+            for role, cam in live.items():
+                stack.enter_context(CameraVideoRecorder(cam, video_dir / f"{role}.mp4", fps=fps[role]))
+
+        def latest(role: str) -> tuple[np.ndarray, float]:
+            state = live[role].get_state()
+            color = state.get("color") if isinstance(state, dict) else None
+            stamp = (state.get("camera_receive_timestamp") or state.get("timestamp")) if isinstance(state, dict) else None
+            if color is None or not stamp:
+                raise RuntimeError(f"{role} camera has no frame")
+            return np.asarray(color)[..., :3].astype(np.uint8), float(rtime.now() - float(stamp))
+
+        try:
+            yield latest
+        finally:
+            if not args.jev_auto_color:
+                live["jev"].set_exposure()
+                live["jev"].set_white_balance()
+                rtime.sleep(1.0)
+
+
+@contextmanager
+def live_env(args: Args):
+    """Arm (``joint_vel``, this runner's limits) and AG95 (10 Hz feedback); no cameras, keyboard or recorder."""
+    from rio_hw.middleware import ServerManager
+
+    from rio.apps.kassow.orchestrator.actions import Args as OrchestratorArgs
+    from rio.apps.kassow.orchestrator.actions import station_cfg
+    from rio.envs.env import make_env
+
+    station = station_cfg(OrchestratorArgs(mw=args.mw))
+    station.cameras = {}
+    station.teleop_keyboard = None
+    station.recorder = None
+    station.arm_cfg.robot_controller = "joint_vel"
+    station.arm_cfg.max_joint_accel = args.max_joint_accel
+    station.arm_cfg.max_motor_speed = args.max_joint_speed
+    station.arm_cfg.lowpass_alpha = None
+    station.arm_cfg.clear_alarms_on_start = args.clear_alarms
+    station.gripper_cfg.feedback_freq = 10.0
+    servers, _, env = make_env(station)
+    with ServerManager(args.mw, list(servers.values())), env:
+        yield env
+
+
+def gripper_width_m(env: Any) -> float:
+    """Measured AG95 opening in m; waits up to 3 s for the first feedback."""
+    deadline = time.monotonic() + 3.0
+    while True:
+        state = env.robot.gripper.get_state()
+        if isinstance(state, dict) and "gripper_position" in state:
+            return float(np.asarray(state["gripper_position"]).reshape(-1)[0]) * FULL_OPEN_M
+        if time.monotonic() > deadline:
+            raise RuntimeError("no AG95 feedback")
+        time.sleep(0.05)
+
+
+def tcp_floor_check():
+    """``z(q) -> TCP height above the table`` from the GaP package's kinematics (TCP 0.242 m), as the README asks."""
+    from rio.apps.kassow.gap.cell import corrected_kin_class
+    from rio.apps.kassow.gap.run import load_script_module
+    from rio.apps.kassow.gap.twin import TCP_OFFSET_M, Frames, kassow_task_module, package_dir, scene_data
+    from rio.apps.kassow.gap.workflow import install_shims
+
+    folder = package_dir(None)
+    graph = folder / "gap" / "graphs" / "insert_v2" / "scripts"
+    install_shims(kassow_task_module(folder))
+    sys.path.insert(0, str(folder / "gap"))
+    sys.path.insert(0, str(graph))
+    kin_module = load_script_module(graph / "kin.py", "kin")
+    if not np.isclose(float(kin_module.TCP_OFFSET[2]), TCP_OFFSET_M):
+        raise SystemExit(f"GaP package TCP {kin_module.TCP_OFFSET[2]} m, expected {TCP_OFFSET_M}")
+    kin_module.Kassow = corrected_kin_class(kin_module.Kassow)
+    kin = kin_module.kassow()
+    table = Frames.from_scene(scene_data(folder)).table_height_m
+
+    def height(q: np.ndarray) -> float:
+        p, _ = kin.tcp(np.asarray(q, dtype=float))
+        return float(p[2]) - table
+
+    return height
+
+
+# --- the loop ------------------------------------------------------------------------------------------------------
+
+
+def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: Path) -> dict[str, Any]:
+    """20 Hz: images + joints -> ``step()`` -> checks -> follower and gripper (not with ``env`` None or dry)."""
+    import torch
+
+    dry = args.command == "dry" or env is None
+    folder = args.package.expanduser().resolve()
+    pi = policy_module.StudentPolicy(folder / "student.pt", device="cuda", delay_steps=args.delay_steps)
+    limits = json.loads((folder / "limits.json").read_text())
+    low = np.array([limits[f"joint{i}"][0] for i in range(7)])
+    high = np.array([limits[f"joint{i}"][1] for i in range(7)])
+    reach = 0.16 + 0.08 * args.delay_steps
+    tcp_height = tcp_floor_check()
+
+    def read() -> tuple[np.ndarray, np.ndarray, float]:
+        if env is None:
+            return HOME_Q.copy(), np.zeros(7), HOME_WIDTH_M
+        state = env.robot.arm.get_state()
+        if int(state.get("alarm_code", 0) or 0):
+            raise RuntimeError(f"KORD alarm 0x{int(state['alarm_code']):08x}")
+        return (np.asarray(state["joint_q"], float), np.asarray(state["joint_qd"], float), gripper_width_m(env))
+
+    q0, _, w0 = read()
+    # The first CUDA call takes ~270 ms; warm up on live images, then start the episode fresh.
+    pi.reset(q0, w0)
+    pi.step({role: latest(role)[0] for role in ROLES}, q0, np.zeros(7), w0)
+    torch.cuda.synchronize()
+    pi.reset(q0, w0)
+    follower = TargetFollower(q0, args.follow_kp, args.follow_max_correction, args.max_joint_speed)
+    thread = None
+    if not dry:
+        thread = FollowerThread(env.robot.arm, follower)
+        thread.start()
+    keys = ("t", "q", "qd", "width", "action", "target", "newest_target", "width_cmd", "loop_ms", "infer_ms",
+            "image_age_s", "tcp_height_m", "images")  # fmt: skip
+    log: dict[str, list] = {k: [] for k in keys}
+    late, closed_once, release_s, reason = 0, False, None, "time"
+    t_start = time.perf_counter()
+    next_t = t_start
+    logger.info("loop {} s, {}, start q {}", args.seconds, "DRY" if dry else "MOVING", np.round(q0, 4).tolist())
+    try:
+        while time.perf_counter() - t_start < args.seconds:
+            t0 = time.perf_counter()
+            if thread is not None and thread.error is not None:
+                raise RuntimeError(f"follower stopped: {thread.error}")
+            q, qd, width = read()
+            frames = {role: latest(role) for role in ROLES}
+            images = {role: frame for role, (frame, _) in frames.items()}
+            ages = np.array([frames[role][1] for role in ROLES])
+            ti = time.perf_counter()
+            target, width_cmd, info = pi.step(images, q, qd, width)
+            torch.cuda.synchronize()
+            infer_ms = 1000 * (time.perf_counter() - ti)
+            height = tcp_height(target)
+            if np.any(np.abs(target - q) > reach) or np.any(target < low) or np.any(target > high):
+                raise RuntimeError(
+                    f"step {pi.t}: target {np.round(target, 3).tolist()} fails the checks (q {np.round(q, 3).tolist()})"
+                )
+            if height < FLOOR_CLEARANCE_M:
+                raise RuntimeError(f"step {pi.t}: target puts the TCP {1000 * height:.0f} mm above the table (< 20)")
+            if not dry:
+                follower.set_target(target, time.perf_counter())
+                env.robot.move_gripper(float(np.clip(width_cmd / FULL_OPEN_M, 0.0, 1.0)), _rt_now() + 0.05)
+            elapsed = time.perf_counter() - t_start
+            closed_once |= width < RELEASE_WIDTH_M
+            if closed_once and release_s is None and width_cmd > RELEASE_WIDTH_M:
+                release_s = elapsed
+                logger.info("release commanded at {:.2f} s", release_s)
+            loop_ms = 1000 * (time.perf_counter() - t0)
+            late = late + 1 if loop_ms > 1000 * LATE_STEP_S else 0
+            if late >= MAX_LATE_STEPS:
+                raise RuntimeError(f"{MAX_LATE_STEPS} late steps in a row")
+            row = {"t": elapsed, "q": q, "qd": qd, "width": width, "action": info["action"], "target": target,
+                   "newest_target": info["newest_target"], "width_cmd": width_cmd, "loop_ms": loop_ms,
+                   "infer_ms": infer_ms, "image_age_s": ages, "tcp_height_m": height, "images": info["images"]}  # fmt: skip
+            for k, v in row.items():
+                log[k].append(v)
+            if pi.t % 20 == 1:
+                logger.info("t {:.2f} s loop {:.1f} ms infer {:.1f} ms ages {} ms width {:.3f}->{:.3f} m", elapsed,
+                            loop_ms, infer_ms, np.round(1000 * ages).astype(int).tolist(), width, width_cmd)  # fmt: skip
+            next_t += STEP_S
+            time.sleep(max(0.0, next_t - time.perf_counter()))
+    except KeyboardInterrupt:
+        reason = "operator"
+        logger.warning("stopped by the operator")
+    except Exception as error:
+        reason = f"error: {error}"
+        logger.error("stopped: {}", error)
+    finally:
+        if thread is not None:
+            thread.stop_event.set()
+            thread.join(timeout=2.0)
+        np.savez_compressed(log_dir / "log.npz", **{k: np.asarray(v) for k, v in log.items()})  # ty: ignore[invalid-argument-type]
+    loop = np.asarray(log["loop_ms"]) if log["loop_ms"] else np.zeros(1)
+    ages = np.asarray(log["image_age_s"]) if log["image_age_s"] else np.zeros((1, 3))
+    infer = np.asarray(log["infer_ms"]) if log["infer_ms"] else np.zeros(1)
+    return {
+        "steps": len(log["t"]), "seconds": log["t"][-1] if log["t"] else 0.0, "release_s": release_s, "dry": dry,
+        "end": reason, "delay_steps": args.delay_steps, "loop_ms_p50": float(np.median(loop)),
+        "loop_ms_max": float(loop.max()), "infer_ms_p50": float(np.median(infer)), "infer_ms_max": float(infer.max()),
+        "image_age_ms_p50": {r: float(1000 * np.median(ages[:, i])) for i, r in enumerate(ROLES)},
+        "image_age_ms_max": {r: float(1000 * np.max(ages[:, i])) for i, r in enumerate(ROLES)},
+        "min_tcp_height_mm": float(1000 * min(log["tcp_height_m"])) if log["tcp_height_m"] else None,
+    }  # fmt: skip
+
+
+def _rt_now() -> float:
+    from rio_hw import time as rtime
+
+    return rtime.now()
+
+
+# --- commands ------------------------------------------------------------------------------------------------------
+
+
+def command_check(args: Args) -> bool:
+    """The package's selftest on the pinned GPU."""
+    selftest = args.package.expanduser() / "selftest" / "selftest.py"
+    result = subprocess.run([sys.executable, str(selftest), "--device", "cuda"], check=False)
+    return result.returncode == 0
+
+
+def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
+    """``dry``: cameras and arm state, nothing sent. ``run``: start moveJ, then the student."""
+    from rio.apps.kassow.gap.record import ProprioRecorder, write_manifest
+
+    policy_module, digest = load_package(args.package)
+    log_dir = experiments_root() / "rl" / f"{datetime.now():%Y%m%d_%H%M%S}_{args.command}"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    logger.add(log_dir / "run.log", level="INFO")
+    calibrations = {cal.role: cal for cal in load_camera_calibrations().values()}
+    write_manifest(log_dir, args, args.package.expanduser().resolve(), {
+        "student_sha256": digest, "gpu": {"index": args.gpu, "uuid": uuid, "name": gpu_name},
+        "home_q": HOME_Q, "home_width_m": HOME_WIDTH_M, "jev_color": None if args.jev_auto_color else JEV_COLOR,
+        "camera_serials": {r: calibrations[r].serial for r in ROLES},
+        "kassow_arm": {"controller": "joint_vel", "max_joint_accel": args.max_joint_accel,
+                       "max_motor_speed": args.max_joint_speed, "lowpass_alpha": None},
+        "follower": {"kp": args.follow_kp, "max_correction": args.follow_max_correction, "tick_s": FOLLOW_TICK_S},
+    })  # fmt: skip
+    started = time.time()
+    with ExitStack() as stack:
+        env = stack.enter_context(live_env(args))
+        if args.command == "run" and args.record_video:
+            stack.enter_context(ProprioRecorder(env, log_dir / "proprio.npz", hz=args.proprio_hz))
+        video = log_dir / "video" if args.command == "run" and args.record_video else None
+        latest = stack.enter_context(cameras(calibrations, args, video))
+        if args.command == "run" and args.start and not move_to_home(env, args):
+            summary: dict[str, Any] = {"end": "start pose not reached"}
+        else:
+            summary = run_loop(args, policy_module, env, latest, log_dir)
+    summary["wall_s"] = time.time() - started
+    summary["note"] = args.note
+    (log_dir / "summary.json").write_text(json.dumps(summary, indent=1))
+    print(f"{args.command} {summary.get('end')}: {json.dumps(summary)} (log {log_dir})", flush=True)
+    return summary.get("end") == "time"
+
+
+def move_to_home(env: Any, args: Args) -> bool:
+    """moveJ to the README's start pose and open the AG95 to 67 mm."""
+    from rio.apps.kassow import goto
+
+    state = env.robot.arm.get_state()
+    q = np.asarray(state["joint_q"], dtype=float)
+    turn = np.degrees(np.abs(HOME_Q - q))
+    logger.info("start moveJ to {} deg, largest change {:.1f} deg (J{})", np.degrees(HOME_Q).round(1).tolist(),
+                turn.max(), int(turn.argmax()) + 1)  # fmt: skip
+    home = {"joint_q": HOME_Q, "eef_pose": state["eef_pose"], "gripper": HOME_WIDTH_M / FULL_OPEN_M}
+    status = goto.goto_home(env, home, home_joint_speed=args.home_joint_speed)
+    logger.info("start moveJ: {}", status.name)
+    time.sleep(1.0)  # the AG95 reaches 67 mm
+    return status is goto.MoveStatus.LANDED
+
+
+def main(args: Args) -> None:
+    uuid = pin_gpu(args.gpu)
+    gpu_name = check_gpu(uuid)
+    logger.info("GPU {} ({}, {})", args.gpu, gpu_name, uuid)
+    ok = command_check(args) if args.command == "check" else command_rollout(args, uuid, gpu_name)
+    raise SystemExit(0 if ok else 1)
+
+
+def cli() -> None:
+    main(tyro.cli(Args))
