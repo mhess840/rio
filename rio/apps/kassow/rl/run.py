@@ -49,7 +49,13 @@ HOME_Q = np.array([5.4489, 0.0628, 3.1436, 2.4963, -0.1175, 0.3172, 1.6048])
 HOME_WIDTH_M = 0.067
 FULL_OPEN_M = 0.095
 """AG95 opening at 1000 per mille (README: ``width_m / 0.095 * 1000``)."""
-STUDENT_SHA256_PREFIX = "f4273c7d"
+STUDENT_SHA256_PREFIXES = {
+    "f4273c7d": "student1 (2026-11-30)",
+    "c4d4076e": "student2 (2026-12-03)",
+    "59593910": "kassow_s4_avg3 + guard (kos1tv, 2026-12-03)",
+    "580136d1": "kassow_s4 avg of r1..r4 + guard, v3 (kos1tv, 2026-12-03 evening)",
+}
+"""sha256 prefixes of the ``student.pt`` checkpoints the sim agent handed over."""
 STEP_S = 0.05
 FOLLOW_TICK_S = 0.01
 LATE_STEP_S = 0.075
@@ -59,7 +65,7 @@ RELEASE_WIDTH_M = 0.03
 GRIPPER_DEADBAND_M = 0.005
 """Send a new AG95 target only when the student's opening moved this far from the last one sent: each new Modbus
 target restarts the AG95's move, and 20 Hz updates kept it from getting anywhere (sim agent, 2026-11-30)."""
-DEFAULT_PACKAGE = Path.home() / "rl_policy_2026-11-30" / "kassow_rl_policy"
+DEFAULT_PACKAGE = Path.home() / "rl_policy_v3_2026-12-03" / "package"
 
 
 @dataclass
@@ -71,8 +77,8 @@ class Args:
     """The unpacked ``kassow_rl_policy`` folder (policy.py, student.pt, limits.json, selftest/)."""
     gpu: int = 1
     """nvidia-smi index of the only GPU this runner may use."""
-    seconds: float = 15.0
-    """dry / run: length of the 20 Hz loop (README: end after 15 s)."""
+    seconds: float = 20.0
+    """dry / run: length of the 20 Hz loop (student2 AGENT_README: 20 s per trial)."""
     delay_steps: int = 1
     """Command buffer of ``StudentPolicy`` (README: keep 1)."""
     note: str = ""
@@ -80,15 +86,36 @@ class Args:
     start: bool = True
     """run: moveJ to the home pose and open the gripper to 67 mm before the loop."""
     home_joint_speed: float = 0.15
-    max_joint_accel: float = 5.0
-    """KassowArm ``qd`` slew limit for this runner (README: at least 5 rad/s^2)."""
-    max_joint_speed: float = 1.5
-    """KassowArm ``max_motor_speed`` for this runner; the student moves up to 1.4 rad/s."""
+    max_joint_accel: float = 1.5
+    """KassowArm ``qd`` slew limit for this runner (student2 AGENT_README: 1.5, only a safety net above its 1.2)."""
+    max_joint_speed: float = 0.4
+    """KassowArm ``max_motor_speed`` for this runner (student2 AGENT_README: 0.4, above its own 0.32)."""
     brake_accel: float | None = None
     """Slow mode: cap the follower's speed so the arm can stop before each target at this deceleration (rad/s^2);
     use about 0.8 x ``max_joint_accel``. None: off (the targets are followed as the sim's PD would)."""
-    gripper_deadband_m: float = GRIPPER_DEADBAND_M
-    """Smallest change of the student's opening (m) that is sent to the AG95."""
+    gripper_deadband_m: float = 0.0
+    """Smallest change of the student's opening (m) that is sent to the AG95. student2 needs 0 (the package
+    quantises its continuous opening itself); student1 needs ``GRIPPER_DEADBAND_M``."""
+    jev_clearance_m: float | None = 0.28
+    """Stop when the arm's centre line (base..flange..TCP, measured or target) comes closer to the jev camera centre
+    (GaP runner: 0.28 m, contact at 0.19 m on 2026-11-16; the student touched it on 2026-12-04). None: off."""
+    gripper_latch: bool = True
+    """Drive the AG95 open (67 mm) / pre-grasp (30 mm, only before the first grasp) / shut from the raw action with
+    hysteresis (``GripperLatch``) instead of the package's continuous opening."""
+    grip_shut_below_m: float = 0.012
+    """Shut when the student's raw opening stays below this for ``grip_shut_steps`` steps."""
+    grip_open_above_m: float = 0.045
+    """Open when the raw opening stays above this for ``grip_open_steps`` steps."""
+    grip_pre_width_m: float | None = None
+    """Pre-grasp opening before the first grasp (30 mm in run 13:44: the fingers pushed the carton away). None: pure
+    open / shut (operator request 2026-12-03)."""
+    grip_shut_max_tcp_m: float | None = 0.2
+    """Shut only with the measured TCP below this height (grasps of 3 Dec at 136-176 mm; with a 45 mm pre-grasp the
+    student asks for < 12 mm at 245 mm to reach its usual ~30 mm). None: no height condition."""
+    grip_shut_steps: int = 2
+    grip_open_steps: int = 3
+    grip_min_shut_s: float = 0.8
+    """Stay shut at least this long (the AG95 needs ~0.75 s for the full stroke)."""
     follow_kp: float = 10.0
     """Follower gain (1/s) that pulls the arm back onto the interpolated target."""
     follow_max_correction: float = 0.15
@@ -96,6 +123,9 @@ class Args:
     jev_fps: int = 15
     """jev camera rate. The GaP runner uses 6 (USB 2); the student was trained with images at most 100 ms old."""
     jev_auto_color: bool = False
+    jev_exposure: float = 260.0
+    """jev exposure with the GaP gain and white balance. 260 matches the brightness of the package's selftest images
+    on 2026-12-03 (GaP's 166 gave a third darker images that day)."""
     record_video: bool = True
     proprio_hz: float = 50.0
     clear_alarms: bool = False
@@ -142,8 +172,8 @@ def load_package(folder: Path) -> tuple[Any, str]:
         if not (folder / name).exists():
             raise SystemExit(f"{folder} has no {name}")
     digest = hashlib.sha256((folder / "student.pt").read_bytes()).hexdigest()
-    if not digest.startswith(STUDENT_SHA256_PREFIX):
-        raise SystemExit(f"student.pt sha256 {digest[:12]}..., the README names {STUDENT_SHA256_PREFIX}...")
+    if digest[:8] not in STUDENT_SHA256_PREFIXES:
+        raise SystemExit(f"student.pt sha256 {digest[:12]}... is none of the known {sorted(STUDENT_SHA256_PREFIXES)}")
     sys.path.insert(0, str(folder))
     import policy  # ty: ignore[unresolved-import]  # the package's reference implementation
 
@@ -273,7 +303,7 @@ def cameras(calibrations: dict[str, CameraCalibration], args: Args, video_dir: P
         stack.enter_context(ServerManager(args.mw, list(servers.values())))
         live = {role: stack.enter_context(clients[role]()) for role in ROLES}
         if not args.jev_auto_color:
-            live["jev"].set_exposure(JEV_COLOR["exposure"], JEV_COLOR["gain"])
+            live["jev"].set_exposure(args.jev_exposure, JEV_COLOR["gain"])
             live["jev"].set_white_balance(JEV_COLOR["white_balance"])
         for cam in live.values():
             fresh_frame(cam, max_age_s=1.0)
@@ -325,12 +355,77 @@ def live_env(args: Args):
         yield env
 
 
-def gripper_width_m(env: Any) -> float:
+GRIPPER_STALE_S = 0.5
+"""Abort when the AG95 server publishes no new state for this long: on 2026-12-03 11:42 its loop hung after the start and
+the student's 13 "shut" commands never reached the gripper."""
+
+
+class GripperLatch:
+    """Three-state AG95 command from the student's raw gripper action (operator request 2026-12-03).
+
+    The student's continuous opening jumps between ~5 and ~75 mm every few steps; the AG95 restarts its ramp on each
+    new target and never finishes a grasp. Thresholds from the raw openings of runs 13:29, 13:32 and 13:39: approach
+    20-45 mm, grasp intent < 12 mm, release / hover > 45 mm. Recorded actions: 51-75 changes per run -> 5-7.
+    """
+
+    WIDTH_M = {"open": 0.067, "pre": 0.030, "shut": 0.0}
+
+    def __init__(self, args: Args) -> None:
+        self.args = args
+        self.state = "open"
+        self.grasped = False
+        self.shut_t = 0.0
+        self.n_shut = self.n_open = self.n_pre = 0
+
+    def update(self, action: np.ndarray, t: float, tcp_height_m: float) -> float:
+        """Return the opening (m) to send for this step; ``tcp_height_m`` is the measured TCP height."""
+        a = self.args
+        raw = (float(np.clip(action[7], -1.0, 1.0)) + 1.0) / 2.0 * FULL_OPEN_M
+        self.n_shut = self.n_shut + 1 if raw < a.grip_shut_below_m else 0
+        self.n_open = self.n_open + 1 if raw > a.grip_open_above_m else 0
+        self.n_pre = self.n_pre + 1 if a.grip_shut_below_m <= raw <= a.grip_open_above_m else 0
+        new = self.state
+        low = a.grip_shut_max_tcp_m is None or tcp_height_m < a.grip_shut_max_tcp_m
+        if self.state != "shut" and self.n_shut >= a.grip_shut_steps and low:
+            new, self.shut_t = "shut", t
+        elif self.state == "shut" and self.n_open >= a.grip_open_steps and t - self.shut_t >= a.grip_min_shut_s:
+            new, self.grasped = "open", True
+        elif self.state == "open" and a.grip_pre_width_m is not None and not self.grasped and self.n_pre >= a.grip_open_steps:
+            new = "pre"
+        if new != self.state:
+            logger.info("gripper {} -> {} at {:.2f} s (raw {:.1f} mm)", self.state, new, t, 1000 * raw)
+            self.state = new
+        if self.state == "pre":
+            return float(a.grip_pre_width_m or self.WIDTH_M["open"])
+        return self.WIDTH_M[self.state]
+
+
+class GripperWatch:
+    """Raise when the AG95 server's state timestamp stops advancing."""
+
+    def __init__(self) -> None:
+        self.last: float | None = None
+        self.since = time.monotonic()
+
+    def check(self, state: dict) -> None:
+        if "timestamp" not in state:
+            raise RuntimeError("AG95 state has no timestamp; cannot watch the gripper server")
+        stamp = float(np.asarray(state["timestamp"]).reshape(-1)[0])
+        now = time.monotonic()
+        if stamp != self.last:
+            self.last, self.since = stamp, now
+        elif now - self.since > GRIPPER_STALE_S:
+            raise RuntimeError(f"AG95 state frozen for {now - self.since:.1f} s (gripper server hung)")
+
+
+def gripper_width_m(env: Any, watch: GripperWatch | None = None) -> float:
     """Measured AG95 opening in m; waits up to 3 s for the first feedback."""
     deadline = time.monotonic() + 3.0
     while True:
         state = env.robot.gripper.get_state()
         if isinstance(state, dict) and "gripper_position" in state:
+            if watch is not None:
+                watch.check(state)
             return float(np.asarray(state["gripper_position"]).reshape(-1)[0]) * FULL_OPEN_M
         if time.monotonic() > deadline:
             raise RuntimeError("no AG95 feedback")
@@ -338,8 +433,12 @@ def gripper_width_m(env: Any) -> float:
 
 
 def tcp_floor_check():
-    """``z(q) -> TCP height above the table`` from the GaP package's kinematics (TCP 0.242 m), as the README asks."""
-    from rio.apps.kassow.gap.cell import corrected_kin_class
+    """``z(q) -> TCP height above the table`` and ``c(q) -> clearance of the arm's centre line to the jev camera``.
+
+    Both from the GaP package's kinematics (TCP 0.242 m), as the README asks; the jev camera's centre is rio's
+    packaged calibration. On 2026-12-04 the student swung the grasped carton into the jev camera (contact).
+    """
+    from rio.apps.kassow.gap.cell import Guard, _distance_to_polyline, corrected_kin_class, world_point
     from rio.apps.kassow.gap.run import load_script_module
     from rio.apps.kassow.gap.twin import TCP_OFFSET_M, Frames, kassow_task_module, package_dir, scene_data
     from rio.apps.kassow.gap.workflow import install_shims
@@ -354,13 +453,20 @@ def tcp_floor_check():
         raise SystemExit(f"GaP package TCP {kin_module.TCP_OFFSET[2]} m, expected {TCP_OFFSET_M}")
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)
     kin = kin_module.kassow()
-    table = Frames.from_scene(scene_data(folder)).table_height_m
+    frames = Frames.from_scene(scene_data(folder))
+    table = frames.table_height_m
+    jev = next(cal for cal in load_camera_calibrations().values() if cal.role == "jev")
+    camera = world_point(frames, jev)
+    chain = Guard(kin, [], floor_z=table).chain
 
     def height(q: np.ndarray) -> float:
         p, _ = kin.tcp(np.asarray(q, dtype=float))
         return float(p[2]) - table
 
-    return height
+    def clearance(q: np.ndarray) -> float:
+        return _distance_to_polyline(camera, chain(np.asarray(q, dtype=float)))
+
+    return height, clearance
 
 
 # --- the loop ------------------------------------------------------------------------------------------------------
@@ -377,7 +483,9 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
     low = np.array([limits[f"joint{i}"][0] for i in range(7)])
     high = np.array([limits[f"joint{i}"][1] for i in range(7)])
     reach = 0.16 + 0.08 * args.delay_steps
-    tcp_height = tcp_floor_check()
+    tcp_height, jev_clearance = tcp_floor_check()
+
+    watch = GripperWatch()
 
     def read() -> tuple[np.ndarray, np.ndarray, float]:
         if env is None:
@@ -385,7 +493,7 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
         state = env.robot.arm.get_state()
         if int(state.get("alarm_code", 0) or 0):
             raise RuntimeError(f"KORD alarm 0x{int(state['alarm_code']):08x}")
-        return (np.asarray(state["joint_q"], float), np.asarray(state["joint_qd"], float), gripper_width_m(env))
+        return np.asarray(state["joint_q"], float), np.asarray(state["joint_qd"], float), gripper_width_m(env, watch)
 
     q0, _, w0 = read()
     # The first CUDA call takes ~270 ms; warm up on live images, then start the episode fresh.
@@ -400,11 +508,12 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
     if not dry:
         thread = FollowerThread(env.robot.arm, follower)
         thread.start()
-    keys = ("t", "q", "qd", "width", "action", "target", "newest_target", "width_cmd", "loop_ms", "infer_ms",
-            "image_age_s", "tcp_height_m", "images")  # fmt: skip
+    keys = ("t", "q", "qd", "width", "action", "target", "newest_target", "width_cmd", "loop_ms", "infer_ms", "image_age_s",
+            "tcp_height_m", "images", "self_distance_m", "decided", "sent_action", "jev_clearance_m")  # fmt: skip
     log: dict[str, list] = {k: [] for k in keys}
     late, closed_once, release_s, reason = 0, False, None, "time"
     gripper_sent: float | None = None
+    latch = GripperLatch(args) if args.gripper_latch else None
     t_start = time.perf_counter()
     next_t = t_start
     logger.info("loop {} s, {}, start q {}", args.seconds, "DRY" if dry else "MOVING", np.round(q0, 4).tolist())
@@ -419,6 +528,8 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
             ages = np.array([frames[role][1] for role in ROLES])
             ti = time.perf_counter()
             target, width_cmd, info = pi.step(images, q, qd, width)
+            if latch is not None:
+                width_cmd = latch.update(info["action"], time.perf_counter() - t_start, tcp_height(q))
             torch.cuda.synchronize()
             infer_ms = 1000 * (time.perf_counter() - ti)
             height = tcp_height(target)
@@ -431,6 +542,11 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
                 raise RuntimeError(f"step {pi.t}: the TCP is {1000 * measured_height:.0f} mm above the table (< 20)")
             if height < FLOOR_CLEARANCE_M:
                 raise RuntimeError(f"step {pi.t}: target puts the TCP {1000 * height:.0f} mm above the table (< 20)")
+            clear = min(jev_clearance(q), jev_clearance(target))
+            if args.jev_clearance_m is not None and clear < args.jev_clearance_m:
+                raise RuntimeError(
+                    f"step {pi.t}: arm {1000 * clear:.0f} mm from the jev camera (< {1000 * args.jev_clearance_m:.0f})"
+                )
             if not dry:
                 follower.set_target(target, time.perf_counter())
                 if gripper_sent is None or abs(width_cmd - gripper_sent) > args.gripper_deadband_m:
@@ -447,7 +563,11 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
                 raise RuntimeError(f"{MAX_LATE_STEPS} late steps in a row")
             row = {"t": elapsed, "q": q, "qd": qd, "width": width, "action": info["action"], "target": target,
                    "newest_target": info["newest_target"], "width_cmd": width_cmd, "loop_ms": loop_ms,
-                   "infer_ms": infer_ms, "image_age_s": ages, "tcp_height_m": height, "images": info["images"]}  # fmt: skip
+                   "infer_ms": infer_ms, "image_age_s": ages, "tcp_height_m": height, "images": info["images"],
+                   "jev_clearance_m": clear,
+                   "self_distance_m": np.nan if info.get("self_distance") is None else info["self_distance"],
+                   "decided": bool(info.get("decided", True)),
+                   "sent_action": info.get("sent_action", info["action"])}  # fmt: skip
             for k, v in row.items():
                 log[k].append(v)
             if pi.t % 20 == 1:
@@ -506,13 +626,19 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
     calibrations = {cal.role: cal for cal in load_camera_calibrations().values()}
     write_manifest(log_dir, args, args.package.expanduser().resolve(), {
         "student_sha256": digest, "gpu": {"index": args.gpu, "uuid": uuid, "name": gpu_name},
-        "home_q": HOME_Q, "home_width_m": HOME_WIDTH_M, "jev_color": None if args.jev_auto_color else JEV_COLOR,
+        "home_q": HOME_Q, "home_width_m": HOME_WIDTH_M,
+        "jev_color": None if args.jev_auto_color else {**JEV_COLOR, "exposure": args.jev_exposure},
         "camera_serials": {r: calibrations[r].serial for r in ROLES},
         "kassow_arm": {"controller": "joint_vel", "max_joint_accel": args.max_joint_accel,
                        "max_motor_speed": args.max_joint_speed, "lowpass_alpha": None},
         "follower": {"kp": args.follow_kp, "max_correction": args.follow_max_correction, "tick_s": FOLLOW_TICK_S,
                      "brake_accel": args.brake_accel},
         "gripper_deadband_m": args.gripper_deadband_m,
+        "gripper_latch": args.gripper_latch, "grip_shut_below_m": args.grip_shut_below_m,
+        "grip_open_above_m": args.grip_open_above_m, "grip_pre_width_m": args.grip_pre_width_m,
+        "grip_shut_max_tcp_m": args.grip_shut_max_tcp_m,
+        "grip_shut_steps": args.grip_shut_steps,
+        "grip_open_steps": args.grip_open_steps, "grip_min_shut_s": args.grip_min_shut_s,
     })  # fmt: skip
     started = time.time()
     summary: dict[str, Any]
