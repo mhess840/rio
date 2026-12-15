@@ -54,6 +54,7 @@ STUDENT_SHA256_PREFIXES = {
     "c4d4076e": "student2 (2026-12-03)",
     "59593910": "kassow_s4_avg3 + guard (kos1tv, 2026-12-03)",
     "580136d1": "kassow_s4 avg of r1..r4 + guard, v3 (kos1tv, 2026-12-03 evening)",
+    "0afa3cfc": "student5, avg of 300-360 min, 678 g object, crate-contact failures (2026-12-14)",
 }
 """sha256 prefixes of the ``student.pt`` checkpoints the sim agent handed over."""
 STEP_S = 0.05
@@ -61,11 +62,13 @@ FOLLOW_TICK_S = 0.01
 LATE_STEP_S = 0.075
 MAX_LATE_STEPS = 5
 FLOOR_CLEARANCE_M = 0.02
+HOME_LIFT_STEP_M = 0.05
+"""Largest single lift before the home moveJ: short moveJ steps stay close to a straight vertical line."""
 RELEASE_WIDTH_M = 0.03
 GRIPPER_DEADBAND_M = 0.005
 """Send a new AG95 target only when the student's opening moved this far from the last one sent: each new Modbus
 target restarts the AG95's move, and 20 Hz updates kept it from getting anywhere (sim agent, 2026-11-30)."""
-DEFAULT_PACKAGE = Path.home() / "rl_policy_v3_2026-12-03" / "package"
+DEFAULT_PACKAGE = Path.home() / "rl_policy_student5_2026-12-15" / "kassow_rl_policy_student5"
 
 
 @dataclass
@@ -79,13 +82,17 @@ class Args:
     """nvidia-smi index of the only GPU this runner may use."""
     seconds: float = 20.0
     """dry / run: length of the 20 Hz loop (student2 AGENT_README: 20 s per trial)."""
-    delay_steps: int = 1
-    """Command buffer of ``StudentPolicy`` (README: keep 1)."""
+    delay_steps: int = 0
+    """Command buffer of ``StudentPolicy`` (student5 is trained for 0-50 ms command latency: 0; student2: 1)."""
     note: str = ""
     """run: the operator's description of the start state (tilt, ...), stored in ``manifest.json``."""
     start: bool = True
     """run: moveJ to the home pose and open the gripper to 67 mm before the loop."""
     home_joint_speed: float = 0.15
+    home_lift_m: float | None = 0.40
+    """Before the home moveJ, raise the TCP straight up to this height above the table (the direct moveJ from the
+    carton ran through the crate wall on 2026-12-15; at 318 mm it still touched the rim), then moveJ to the same
+    height above home and go straight down. None: direct moveJ."""
     max_joint_accel: float = 1.5
     """KassowArm ``qd`` slew limit for this runner (student2 AGENT_README: 1.5, only a safety net above its 1.2)."""
     max_joint_speed: float = 0.4
@@ -99,7 +106,7 @@ class Args:
     jev_clearance_m: float | None = 0.28
     """Stop when the arm's centre line (base..flange..TCP, measured or target) comes closer to the jev camera centre
     (GaP runner: 0.28 m, contact at 0.19 m on 2026-11-16; the student touched it on 2026-12-04). None: off."""
-    gripper_latch: bool = True
+    gripper_latch: bool = False
     """Drive the AG95 open (67 mm) / pre-grasp (30 mm, only before the first grasp) / shut from the raw action with
     hysteresis (``GripperLatch``) instead of the package's continuous opening."""
     grip_shut_below_m: float = 0.012
@@ -433,7 +440,8 @@ def gripper_width_m(env: Any, watch: GripperWatch | None = None) -> float:
 
 
 def tcp_floor_check():
-    """``z(q) -> TCP height above the table`` and ``c(q) -> clearance of the arm's centre line to the jev camera``.
+    """``z(q) -> TCP height above the table``, ``c(q) -> clearance of the arm's centre line to the jev camera`` and
+    ``lift(q, dz) -> joints with the TCP dz higher, same orientation`` (None when the IK misses by > 2 mm / 1 deg).
 
     Both from the GaP package's kinematics (TCP 0.242 m), as the README asks; the jev camera's centre is rio's
     packaged calibration. On 2026-12-04 the student swung the grasped carton into the jev camera (contact).
@@ -466,7 +474,15 @@ def tcp_floor_check():
     def clearance(q: np.ndarray) -> float:
         return _distance_to_polyline(camera, chain(np.asarray(q, dtype=float)))
 
-    return height, clearance
+    def lift(q: np.ndarray, dz: float) -> np.ndarray | None:
+        q = np.asarray(q, dtype=float)
+        p, r = kin.tcp(q)
+        q_goal, pos_err, rot_err = kin.ik(np.asarray(p, dtype=float) + np.array([0.0, 0.0, dz]), r, q)
+        if pos_err > 0.002 or rot_err > np.radians(1.0) or np.abs(np.asarray(q_goal) - q).max() > 0.5:
+            return None
+        return np.asarray(q_goal, dtype=float)
+
+    return height, clearance, lift
 
 
 # --- the loop ------------------------------------------------------------------------------------------------------
@@ -483,7 +499,7 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
     low = np.array([limits[f"joint{i}"][0] for i in range(7)])
     high = np.array([limits[f"joint{i}"][1] for i in range(7)])
     reach = 0.16 + 0.08 * args.delay_steps
-    tcp_height, jev_clearance = tcp_floor_check()
+    tcp_height, jev_clearance, _ = tcp_floor_check()
 
     watch = GripperWatch()
 
@@ -676,6 +692,41 @@ def move_to_home(env: Any, args: Args) -> bool:
 
     state = env.robot.arm.get_state()
     q = np.asarray(state["joint_q"], dtype=float)
+    if args.home_lift_m is not None and np.degrees(np.abs(HOME_Q - q)).max() > 2.0:
+        height, _, lift = tcp_floor_check()
+        for _ in range(12):
+            if (h := height(q)) >= args.home_lift_m:
+                break
+            # the direct moveJ from the carton to home runs through the crate wall (2026-12-15): rise first
+            step = min(HOME_LIFT_STEP_M, args.home_lift_m - h + 0.005)
+            logger.info("TCP {:.0f} mm above the table, lifting {:.0f} mm before the home moveJ", 1000 * h, 1000 * step)
+            q_goal = lift(q, step)
+            if q_goal is None:
+                logger.error("no IK for the lift, home moveJ not started")
+                return False
+            pose = {"joint_q": q_goal, "eef_pose": state["eef_pose"]}
+            if (
+                goto.goto_home(env, pose, home_joint_speed=args.home_joint_speed, set_gripper=False)
+                is not goto.MoveStatus.LANDED
+            ):
+                logger.error("lift failed, home moveJ not started")
+                return False
+            state = env.robot.arm.get_state()
+            q = np.asarray(state["joint_q"], dtype=float)
+        else:
+            logger.error("TCP still below {:.0f} mm after 12 lifts, home moveJ not started", 1000 * args.home_lift_m)
+            return False
+        above = lift(HOME_Q, max(0.0, height(q) - height(HOME_Q)))
+        if above is None:
+            logger.error("no IK above home, home moveJ not started")
+            return False
+        logger.info("moveJ to {:.0f} mm above the table over home", 1000 * height(above))
+        pose = {"joint_q": above, "eef_pose": state["eef_pose"]}
+        if goto.goto_home(env, pose, home_joint_speed=args.home_joint_speed, set_gripper=False) is not goto.MoveStatus.LANDED:
+            logger.error("moveJ above home failed")
+            return False
+        state = env.robot.arm.get_state()
+        q = np.asarray(state["joint_q"], dtype=float)
     turn = np.degrees(np.abs(HOME_Q - q))
     logger.info("start moveJ to {} deg, largest change {:.1f} deg (J{})", np.degrees(HOME_Q).round(1).tolist(),
                 turn.max(), int(turn.argmax()) + 1)  # fmt: skip
