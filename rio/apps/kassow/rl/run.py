@@ -3,13 +3,13 @@
 
 """Rollout of the sim-trained RL student (``kassow_rl_policy``, 2026-11-30) on the Kassow cell.
 
-The student reads three RGB cameras and the joints at 20 Hz and returns a joint position target and an AG95
+The student reads three RGB cameras and the joints at 20 Hz and returns a joint position target and an AG-105
 opening (``policy.StudentPolicy`` of the package, unchanged). The arm runs rio's ``joint_vel`` controller: a 100 Hz
 follower turns the newest 20 Hz target into joint velocities, as a PD set-point would in the sim (each target is
 reached within its 50 ms step, nothing is smoothed). Commands::
 
     uv run python -m rio.apps.kassow.rl check          # package selftest on the GPU, no hardware
-    uv run python -m rio.apps.kassow.rl home           # moveJ to the home pose, gripper 67 mm, one frame per camera
+    uv run python -m rio.apps.kassow.rl home           # moveJ to home, gripper 705 per mille (110 mm), one frame per camera
     uv run python -m rio.apps.kassow.rl dry            # cameras + arm state, step() at 20 Hz, nothing sent
     uv run python -m rio.apps.kassow.rl run --note ..  # start moveJ, then the student for --seconds
 
@@ -39,6 +39,7 @@ from loguru import logger
 
 from rio.apps.kassow.camera_calibration import CameraCalibration, load_camera_calibrations
 from rio.apps.kassow.experiments import experiments_root
+from rio.apps.kassow.gripper import PolicyGripper
 
 ROLES = ("overview", "jev", "wrist")
 CAMERA_ADDRS = {"wrist": "127.0.0.1:5160", "overview": "127.0.0.1:5161", "jev": "127.0.0.1:5162"}
@@ -46,15 +47,16 @@ JEV_COLOR = {"exposure": 166.0, "gain": 64.0, "white_balance": 4600.0}
 """The jev colour the GaP series held (``gap.run.JEV_COLOR``), so both policies see the same camera settings."""
 HOME_Q = np.array([5.4489, 0.0628, 3.1436, 2.4963, -0.1175, 0.3172, 1.6048])
 """Start pose of every sim episode (README section 5), the GaP home."""
-HOME_WIDTH_M = 0.067
-FULL_OPEN_M = 0.095
-"""AG95 opening at 1000 per mille (README: ``width_m / 0.095 * 1000``)."""
+HOME_OPENING = 0.705
+"""Gripper opening at the start pose: 705 per mille, 110 mm between the pads (67 mm in the AG95 packages' widths)."""
 STUDENT_SHA256_PREFIXES = {
     "f4273c7d": "student1 (2026-11-30)",
     "c4d4076e": "student2 (2026-12-03)",
     "59593910": "kassow_s4_avg3 + guard (kos1tv, 2026-12-03)",
     "580136d1": "kassow_s4 avg of r1..r4 + guard, v3 (kos1tv, 2026-12-03 evening)",
     "0afa3cfc": "student5, avg of 300-360 min, 678 g object, crate-contact failures (2026-12-14)",
+    "90851f2a": "student6, run student6b seed 1, avg of 720-760 min, pose randomisation (2026-12-17)",
+    "aa7de69a": "student7, run student7_s3 at 620 min, trained with the fine zone, carton push = failure (2026-12-18)",
 }
 """sha256 prefixes of the ``student.pt`` checkpoints the sim agent handed over."""
 STEP_S = 0.05
@@ -66,9 +68,9 @@ HOME_LIFT_STEP_M = 0.05
 """Largest single lift before the home moveJ: short moveJ steps stay close to a straight vertical line."""
 RELEASE_WIDTH_M = 0.03
 GRIPPER_DEADBAND_M = 0.005
-"""Send a new AG95 target only when the student's opening moved this far from the last one sent: each new Modbus
-target restarts the AG95's move, and 20 Hz updates kept it from getting anywhere (sim agent, 2026-11-30)."""
-DEFAULT_PACKAGE = Path.home() / "rl_policy_student5_2026-12-15" / "kassow_rl_policy_student5"
+"""Send a new gripper target only when the student's opening moved this far from the last one sent: each new Modbus
+target restarts the gripper's move, and 20 Hz updates kept it from getting anywhere (sim agent, 2026-11-30)."""
+DEFAULT_PACKAGE = Path.home() / "rl_policy_student7_2026-12-18" / "kassow_rl_policy_student7"
 
 
 @dataclass
@@ -87,7 +89,7 @@ class Args:
     note: str = ""
     """run: the operator's description of the start state (tilt, ...), stored in ``manifest.json``."""
     start: bool = True
-    """run: moveJ to the home pose and open the gripper to 67 mm before the loop."""
+    """run: moveJ to the home pose and open the gripper to ``HOME_OPENING`` before the loop."""
     home_joint_speed: float = 0.15
     home_lift_m: float | None = 0.40
     """Before the home moveJ, raise the TCP straight up to this height above the table (the direct moveJ from the
@@ -101,14 +103,14 @@ class Args:
     """Slow mode: cap the follower's speed so the arm can stop before each target at this deceleration (rad/s^2);
     use about 0.8 x ``max_joint_accel``. None: off (the targets are followed as the sim's PD would)."""
     gripper_deadband_m: float = 0.0
-    """Smallest change of the student's opening (m) that is sent to the AG95. student2 needs 0 (the package
+    """Smallest change of the student's opening (m) that is sent to the gripper. student2 needs 0 (the package
     quantises its continuous opening itself); student1 needs ``GRIPPER_DEADBAND_M``."""
     jev_clearance_m: float | None = 0.28
     """Stop when the arm's centre line (base..flange..TCP, measured or target) comes closer to the jev camera centre
     (GaP runner: 0.28 m, contact at 0.19 m on 2026-11-16; the student touched it on 2026-12-04). None: off."""
     gripper_latch: bool = False
-    """Drive the AG95 open (67 mm) / pre-grasp (30 mm, only before the first grasp) / shut from the raw action with
-    hysteresis (``GripperLatch``) instead of the package's continuous opening."""
+    """Drive the gripper open (``HOME_OPENING``) / pre-grasp (30 mm, only before the first grasp) / shut from the raw
+    action with hysteresis (``GripperLatch``) instead of the package's continuous opening."""
     grip_shut_below_m: float = 0.012
     """Shut when the student's raw opening stays below this for ``grip_shut_steps`` steps."""
     grip_open_above_m: float = 0.045
@@ -122,7 +124,7 @@ class Args:
     grip_shut_steps: int = 2
     grip_open_steps: int = 3
     grip_min_shut_s: float = 0.8
-    """Stay shut at least this long (the AG95 needs ~0.75 s for the full stroke)."""
+    """Stay shut at least this long (the gripper needs ~0.75 s from 705 per mille to shut)."""
     follow_kp: float = 10.0
     """Follower gain (1/s) that pulls the arm back onto the interpolated target."""
     follow_max_correction: float = 0.15
@@ -137,6 +139,18 @@ class Args:
     proprio_hz: float = 50.0
     clear_alarms: bool = False
     mw: str = "Thread"
+    takeover: bool = False
+    """run / dry: operator takeover with the Vive tracker (``rl/takeover.py``): ``c`` takes over / clutch, ``r`` (Quest B)
+    hands back, Space / PageUp / PageDown / Quest trigger and grip move the gripper, ``q`` ends the run."""
+    takeover_keyboard: bool = True
+    """Read the takeover keys from this terminal as well (needs a terminal on stdin). In ``dry`` the operator's
+    targets are computed and logged but, like the student's, not sent."""
+    takeover_max_pos_speed: float = 0.15
+    """TCP speed limit of the operator's clutch (m/s); the Vive teleop default is 0.45."""
+    takeover_yaw_file: Path = Path("vive_yaw_cal.json")
+    """Vive-to-robot yaw of the Vive teleop (``uv run -m rio.apps.kassow.teleop --calibrate-yaw``)."""
+    takeover_xr_url: str = "http://127.0.0.1:8770"
+    """XR server for the Quest controller buttons (thumbstick = c, B = hand back); empty: off."""
 
 
 # --- GPU and package -----------------------------------------------------------------------------------------------
@@ -340,7 +354,7 @@ def cameras(calibrations: dict[str, CameraCalibration], args: Args, video_dir: P
 
 @contextmanager
 def live_env(args: Args):
-    """Arm (``joint_vel``, this runner's limits) and AG95 (10 Hz feedback); no cameras, keyboard or recorder."""
+    """Arm (``joint_vel``, this runner's limits) and AG-105 gripper (10 Hz feedback); no cameras, keyboard or recorder."""
     from rio_hw.middleware import ServerManager
 
     from rio.apps.kassow.orchestrator.actions import Args as OrchestratorArgs
@@ -362,23 +376,25 @@ def live_env(args: Args):
         yield env
 
 
-GRIPPER_STALE_S = 0.5
-"""Abort when the AG95 server publishes no new state for this long: on 2026-12-03 11:42 its loop hung after the start and
-the student's 13 "shut" commands never reached the gripper."""
+GRIPPER_STALE_S = 2.0
+"""Abort when the gripper server publishes no new state for this long: on 2026-12-03 11:42 its loop hung after the start and
+the student's 13 "shut" commands never reached the gripper. A single missed Modbus reply blocks the server for ~0.53 s
+and it then goes on (2026-12-18, twice with student7), so 0.5 s aborted healthy runs."""
 
 
 class GripperLatch:
-    """Three-state AG95 command from the student's raw gripper action (operator request 2026-12-03).
+    """Three-state gripper command from the student's raw gripper action (operator request 2026-12-03).
 
-    The student's continuous opening jumps between ~5 and ~75 mm every few steps; the AG95 restarts its ramp on each
+    The student's continuous opening jumps between ~5 and ~75 mm every few steps; the gripper restarts its ramp on each
     new target and never finishes a grasp. Thresholds from the raw openings of runs 13:29, 13:32 and 13:39: approach
     20-45 mm, grasp intent < 12 mm, release / hover > 45 mm. Recorded actions: 51-75 changes per run -> 5-7.
     """
 
-    WIDTH_M = {"open": 0.067, "pre": 0.030, "shut": 0.0}
-
-    def __init__(self, args: Args) -> None:
+    def __init__(self, args: Args, gripper: PolicyGripper) -> None:
         self.args = args
+        self.gripper = gripper
+        self.WIDTH_M = {"open": gripper.width(HOME_OPENING), "pre": 0.030, "shut": 0.0}
+        """Openings in the package's widths (m)."""
         self.state = "open"
         self.grasped = False
         self.shut_t = 0.0
@@ -387,7 +403,7 @@ class GripperLatch:
     def update(self, action: np.ndarray, t: float, tcp_height_m: float) -> float:
         """Return the opening (m) to send for this step; ``tcp_height_m`` is the measured TCP height."""
         a = self.args
-        raw = (float(np.clip(action[7], -1.0, 1.0)) + 1.0) / 2.0 * FULL_OPEN_M
+        raw = (float(np.clip(action[7], -1.0, 1.0)) + 1.0) / 2.0 * self.gripper.full_open_m
         self.n_shut = self.n_shut + 1 if raw < a.grip_shut_below_m else 0
         self.n_open = self.n_open + 1 if raw > a.grip_open_above_m else 0
         self.n_pre = self.n_pre + 1 if a.grip_shut_below_m <= raw <= a.grip_open_above_m else 0
@@ -408,7 +424,7 @@ class GripperLatch:
 
 
 class GripperWatch:
-    """Raise when the AG95 server's state timestamp stops advancing."""
+    """Raise when the gripper server's state timestamp stops advancing."""
 
     def __init__(self) -> None:
         self.last: float | None = None
@@ -416,26 +432,34 @@ class GripperWatch:
 
     def check(self, state: dict) -> None:
         if "timestamp" not in state:
-            raise RuntimeError("AG95 state has no timestamp; cannot watch the gripper server")
+            raise RuntimeError("gripper state has no timestamp; cannot watch the gripper server")
         stamp = float(np.asarray(state["timestamp"]).reshape(-1)[0])
         now = time.monotonic()
         if stamp != self.last:
             self.last, self.since = stamp, now
         elif now - self.since > GRIPPER_STALE_S:
-            raise RuntimeError(f"AG95 state frozen for {now - self.since:.1f} s (gripper server hung)")
+            raise RuntimeError(f"gripper state frozen for {now - self.since:.1f} s (gripper server hung)")
 
 
-def gripper_width_m(env: Any, watch: GripperWatch | None = None) -> float:
-    """Measured AG95 opening in m; waits up to 3 s for the first feedback."""
+def policy_gripper(policy_module: Any) -> PolicyGripper:
+    """The gripper the package was trained with (``GRIPPER_MODEL`` in its ``policy.py``; none: AG95 widths)."""
+    gripper = PolicyGripper.from_model(getattr(policy_module, "GRIPPER_MODEL", None))
+    if gripper.legacy_ag95:
+        logger.warning("package widths are AG95 widths ({}): sent as width / 0.095, as before 2026-12-18", gripper.model)
+    return gripper
+
+
+def gripper_width_m(env: Any, gripper: PolicyGripper, watch: GripperWatch | None = None) -> float:
+    """Measured opening as the package's jaw width (m); waits up to 3 s for the first feedback."""
     deadline = time.monotonic() + 3.0
     while True:
         state = env.robot.gripper.get_state()
         if isinstance(state, dict) and "gripper_position" in state:
             if watch is not None:
                 watch.check(state)
-            return float(np.asarray(state["gripper_position"]).reshape(-1)[0]) * FULL_OPEN_M
+            return gripper.width(float(np.asarray(state["gripper_position"]).reshape(-1)[0]))
         if time.monotonic() > deadline:
-            raise RuntimeError("no AG95 feedback")
+            raise RuntimeError("no gripper feedback")
         time.sleep(0.05)
 
 
@@ -488,9 +512,18 @@ def tcp_floor_check():
 # --- the loop ------------------------------------------------------------------------------------------------------
 
 
-def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: Path) -> dict[str, Any]:
-    """20 Hz: images + joints -> ``step()`` -> checks -> follower and gripper (not with ``env`` None or dry)."""
+def run_loop(
+    args: Args, policy_module: Any, env: Any | None, latest, log_dir: Path, takeover: Any | None = None
+) -> dict[str, Any]:
+    """20 Hz: images + joints -> ``step()`` -> checks -> follower and gripper (not with ``env`` None or dry).
+
+    With ``takeover`` (``RlTakeover``), the operator's target replaces the student's while they drive; the student
+    keeps stepping on live observations and its state follows the operator's command (``sync_policy``).
+    """
     import torch
+
+    from rio.apps.kassow.rl.takeover import sync_policy
+    from rio.data.dagger import ControlSource, control_summary
 
     dry = args.command == "dry" or env is None
     folder = args.package.expanduser().resolve()
@@ -502,14 +535,15 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
     tcp_height, jev_clearance, _ = tcp_floor_check()
 
     watch = GripperWatch()
+    gripper = policy_gripper(policy_module)
 
     def read() -> tuple[np.ndarray, np.ndarray, float]:
         if env is None:
-            return HOME_Q.copy(), np.zeros(7), HOME_WIDTH_M
+            return HOME_Q.copy(), np.zeros(7), gripper.width(HOME_OPENING)
         state = env.robot.arm.get_state()
         if int(state.get("alarm_code", 0) or 0):
             raise RuntimeError(f"KORD alarm 0x{int(state['alarm_code']):08x}")
-        return np.asarray(state["joint_q"], float), np.asarray(state["joint_qd"], float), gripper_width_m(env, watch)
+        return np.asarray(state["joint_q"], float), np.asarray(state["joint_qd"], float), gripper_width_m(env, gripper, watch)
 
     q0, _, w0 = read()
     # The first CUDA call takes ~270 ms; warm up on live images, then start the episode fresh.
@@ -525,11 +559,12 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
         thread = FollowerThread(env.robot.arm, follower)
         thread.start()
     keys = ("t", "q", "qd", "width", "action", "target", "newest_target", "width_cmd", "loop_ms", "infer_ms", "image_age_s",
-            "tcp_height_m", "images", "self_distance_m", "decided", "sent_action", "jev_clearance_m")  # fmt: skip
+            "tcp_height_m", "images", "self_distance_m", "decided", "sent_action", "jev_clearance_m",
+            "control_source")  # fmt: skip
     log: dict[str, list] = {k: [] for k in keys}
     late, closed_once, release_s, reason = 0, False, None, "time"
     gripper_sent: float | None = None
-    latch = GripperLatch(args) if args.gripper_latch else None
+    latch = GripperLatch(args, gripper) if args.gripper_latch else None
     t_start = time.perf_counter()
     next_t = t_start
     logger.info("loop {} s, {}, start q {}", args.seconds, "DRY" if dry else "MOVING", np.round(q0, 4).tolist())
@@ -539,12 +574,19 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
             if thread is not None and thread.error is not None:
                 raise RuntimeError(f"follower stopped: {thread.error}")
             q, qd, width = read()
+            if takeover is not None and takeover.poll(q, width, time.perf_counter()) == "quit":
+                raise KeyboardInterrupt
             frames = {role: latest(role) for role in ROLES}
             images = {role: frame for role, (frame, _) in frames.items()}
             ages = np.array([frames[role][1] for role in ROLES])
             ti = time.perf_counter()
             target, width_cmd, info = pi.step(images, q, qd, width)
-            if latch is not None:
+            source = ControlSource.POLICY
+            if takeover is not None and takeover.operator_driving:
+                source = ControlSource.HUMAN
+                target, width_cmd = takeover.command(q, STEP_S, time.perf_counter())
+                sync_policy(pi, policy_module, target, width_cmd)
+            elif latch is not None:
                 width_cmd = latch.update(info["action"], time.perf_counter() - t_start, tcp_height(q))
             torch.cuda.synchronize()
             infer_ms = 1000 * (time.perf_counter() - ti)
@@ -566,7 +608,7 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
             if not dry:
                 follower.set_target(target, time.perf_counter())
                 if gripper_sent is None or abs(width_cmd - gripper_sent) > args.gripper_deadband_m:
-                    env.robot.move_gripper(float(np.clip(width_cmd / FULL_OPEN_M, 0.0, 1.0)), _rt_now() + 0.05)
+                    env.robot.move_gripper(gripper.opening(width_cmd), _rt_now() + 0.05)
                     gripper_sent = width_cmd
             elapsed = time.perf_counter() - t_start
             closed_once |= width < RELEASE_WIDTH_M
@@ -580,15 +622,16 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
             row = {"t": elapsed, "q": q, "qd": qd, "width": width, "action": info["action"], "target": target,
                    "newest_target": info["newest_target"], "width_cmd": width_cmd, "loop_ms": loop_ms,
                    "infer_ms": infer_ms, "image_age_s": ages, "tcp_height_m": height, "images": info["images"],
-                   "jev_clearance_m": clear,
+                   "jev_clearance_m": clear, "control_source": np.int8(source),
                    "self_distance_m": np.nan if info.get("self_distance") is None else info["self_distance"],
                    "decided": bool(info.get("decided", True)),
                    "sent_action": info.get("sent_action", info["action"])}  # fmt: skip
             for k, v in row.items():
                 log[k].append(v)
             if pi.t % 20 == 1:
-                logger.info("t {:.2f} s loop {:.1f} ms infer {:.1f} ms ages {} ms width {:.3f}->{:.3f} m", elapsed,
-                            loop_ms, infer_ms, np.round(1000 * ages).astype(int).tolist(), width, width_cmd)  # fmt: skip
+                logger.info("t {:.2f} s loop {:.1f} ms infer {:.1f} ms ages {} ms width {:.3f}->{:.3f} m {}", elapsed,
+                            loop_ms, infer_ms, np.round(1000 * ages).astype(int).tolist(), width, width_cmd,
+                            source.name)  # fmt: skip
             next_t += STEP_S
             time.sleep(max(0.0, next_t - time.perf_counter()))
     except KeyboardInterrupt:
@@ -612,6 +655,7 @@ def run_loop(args: Args, policy_module: Any, env: Any | None, latest, log_dir: P
         "image_age_ms_p50": {r: float(1000 * np.median(ages[:, i])) for i, r in enumerate(ROLES)},
         "image_age_ms_max": {r: float(1000 * np.max(ages[:, i])) for i, r in enumerate(ROLES)},
         "min_tcp_height_mm": float(1000 * min(log["tcp_height_m"])) if log["tcp_height_m"] else None,
+        "control": control_summary(np.asarray(log["control_source"]), fps=1.0 / STEP_S) if takeover else None,
     }  # fmt: skip
 
 
@@ -636,13 +680,14 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
     from rio.apps.kassow.gap.record import ProprioRecorder, write_manifest
 
     policy_module, digest = load_package(args.package)
+    gripper = policy_gripper(policy_module)
     log_dir = experiments_root() / "rl" / f"{datetime.now():%Y%m%d_%H%M%S}_{args.command}"
     log_dir.mkdir(parents=True, exist_ok=True)
     logger.add(log_dir / "run.log", level="INFO")
     calibrations = {cal.role: cal for cal in load_camera_calibrations().values()}
     write_manifest(log_dir, args, args.package.expanduser().resolve(), {
         "student_sha256": digest, "gpu": {"index": args.gpu, "uuid": uuid, "name": gpu_name},
-        "home_q": HOME_Q, "home_width_m": HOME_WIDTH_M,
+        "home_q": HOME_Q, "home_opening": HOME_OPENING, "gripper": gripper.describe(),
         "jev_color": None if args.jev_auto_color else {**JEV_COLOR, "exposure": args.jev_exposure},
         "camera_serials": {r: calibrations[r].serial for r in ROLES},
         "kassow_arm": {"controller": "joint_vel", "max_joint_accel": args.max_joint_accel,
@@ -674,11 +719,26 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
                 rgb, _ = latest(role)
                 cv2.imwrite(str(frames_dir / f"{role}.png"), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
             summary = {"end": "time" if landed else "start pose not reached",
-                                       "gripper_width_m": gripper_width_m(env)}  # fmt: skip
+                                       "gripper_width_m": gripper_width_m(env, gripper)}  # fmt: skip
         elif args.command == "run" and args.start and not move_to_home(env, args):
             summary = {"end": "start pose not reached", "steps": 0}
         else:
-            summary = run_loop(args, policy_module, env, latest, log_dir)
+            takeover = None
+            if args.takeover and args.command in ("run", "dry"):
+                from rio.apps.kassow.rl.takeover import open_takeover
+
+                takeover = stack.enter_context(
+                    open_takeover(
+                        args.mw,
+                        yaw_file=args.takeover_yaw_file,
+                        open_width_m=gripper.width(HOME_OPENING),
+                        close_width_m=0.0,
+                        max_pos_speed=args.takeover_max_pos_speed,
+                        keyboard=args.takeover_keyboard,
+                        xr_url=args.takeover_xr_url,
+                    )
+                )
+            summary = run_loop(args, policy_module, env, latest, log_dir, takeover=takeover)
     summary["wall_s"] = time.time() - started
     summary["note"] = args.note
     (log_dir / "summary.json").write_text(json.dumps(summary, indent=1))
@@ -687,7 +747,7 @@ def command_rollout(args: Args, uuid: str, gpu_name: str) -> bool:
 
 
 def move_to_home(env: Any, args: Args) -> bool:
-    """moveJ to the README's start pose and open the AG95 to 67 mm."""
+    """moveJ to the README's start pose and open the gripper to ``HOME_OPENING``."""
     from rio.apps.kassow import goto
 
     state = env.robot.arm.get_state()
@@ -730,10 +790,10 @@ def move_to_home(env: Any, args: Args) -> bool:
     turn = np.degrees(np.abs(HOME_Q - q))
     logger.info("start moveJ to {} deg, largest change {:.1f} deg (J{})", np.degrees(HOME_Q).round(1).tolist(),
                 turn.max(), int(turn.argmax()) + 1)  # fmt: skip
-    home = {"joint_q": HOME_Q, "eef_pose": state["eef_pose"], "gripper": HOME_WIDTH_M / FULL_OPEN_M}
+    home = {"joint_q": HOME_Q, "eef_pose": state["eef_pose"], "gripper": HOME_OPENING}
     status = goto.goto_home(env, home, home_joint_speed=args.home_joint_speed)
     logger.info("start moveJ: {}", status.name)
-    time.sleep(1.0)  # the AG95 reaches 67 mm
+    time.sleep(1.0)  # the gripper reaches HOME_OPENING
     return status is goto.MoveStatus.LANDED
 
 
