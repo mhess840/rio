@@ -354,7 +354,7 @@ def cameras(calibrations: dict[str, CameraCalibration], args: Args, video_dir: P
 
 @contextmanager
 def live_env(args: Args):
-    """Arm (``joint_vel``, this runner's limits) and AG-105 gripper (10 Hz feedback); no cameras, keyboard or recorder."""
+    """Arm (``joint_vel``, this runner's limits) and AG-105 gripper (30 Hz feedback); no cameras, keyboard or recorder."""
     from rio_hw.middleware import ServerManager
 
     from rio.apps.kassow.orchestrator.actions import Args as OrchestratorArgs
@@ -370,7 +370,7 @@ def live_env(args: Args):
     station.arm_cfg.max_motor_speed = args.max_joint_speed
     station.arm_cfg.lowpass_alpha = None
     station.arm_cfg.clear_alarms_on_start = args.clear_alarms
-    station.gripper_cfg.feedback_freq = 10.0
+    station.gripper_cfg.feedback_freq = 30.0  # the server loop's rate; the gripper answers at ~62 Hz (2026-12-18)
     servers, _, env = make_env(station)
     with ServerManager(args.mw, list(servers.values())), env:
         yield env
