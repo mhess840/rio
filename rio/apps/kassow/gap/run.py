@@ -61,9 +61,9 @@ from .cell import (
 )
 from .record import ProprioRecorder, write_manifest
 from .twin import (
-    TCP_OFFSET_M,
     Frames,
     changed_sources,
+    check_tcp_offset,
     kassow_task_module,
     package_dir,
     scene_data,
@@ -181,11 +181,16 @@ def setup(args: Args) -> Setup:
         adapt.install()
         overrides = adapt.overrides()
     kin_module = load_script_module(graph_dir / "scripts" / "kin.py", "kin")
-    if not np.isclose(float(kin_module.TCP_OFFSET[2]), TCP_OFFSET_M):
-        raise SystemExit(f"package TCP {kin_module.TCP_OFFSET[2]} m, the cell's is {TCP_OFFSET_M} m (twin.TCP_OFFSET_M)")
+    package_gripper = Frames.from_scene(scene).gripper
+    try:
+        tcp_offset = check_tcp_offset(float(kin_module.TCP_OFFSET[2]), package_gripper)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    logger.info("package gripper {} (AG95 widths: {}), TCP {:.4f} m", package_gripper.model, package_gripper.legacy_ag95,
+                tcp_offset)  # fmt: skip
     kin_module.Kassow = corrected_kin_class(kin_module.Kassow)  # before the first kassow(): it is cached
     kin = kin_module.kassow()
-    frames = Frames.from_scene(scene)
+    frames = Frames.from_scene(scene, tcp_offset)
     calibrations = _calibrations(scene)
     start_q = _demo_start(folder)
     keep_out = [(world_point(frames, calibrations["jev"]), args.camera_clearance_m)]
@@ -453,7 +458,7 @@ def command_check(args: Args) -> bool:
             f"{1000 * np.linalg.norm(cal.base_from_camera[:3, 3] - twin_pose):.1f} mm from the twin's camera"
         )
     print(f"jev keep-out centre (world): {np.round(s.guard.keep_out[0][0], 3).tolist()} r={s.guard.keep_out[0][1]} m")
-    arm = DryArm(s.kin, q0, DEMO_START_OPENING)
+    arm = DryArm(s.kin, q0, DEMO_START_OPENING, s.frames.tcp_offset_m)
     tools = CellTools(arm, lambda role: None, s.calibrations, s.frames, s.guard, Operator(auto=True))
     runner = Runner(s.graph_dir, tools, on_event=event_logger(s.log_dir), overrides=s.overrides)
     grasp, insert = plan_from_priors(runner)
@@ -524,7 +529,7 @@ def command_retract(args: Args) -> bool:
 def command_look(args: Args) -> bool:
     """Fixed cameras and SAM 3.1, no arm: the carton from the overview, bay 1 from the jev camera, then the plan."""
     s = setup(args)
-    arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING)
+    arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING, s.frames.tcp_offset_m)
     with cameras(("overview", "jev"), s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR) as photo:
         tools = CellTools(arm, photo, s.calibrations, s.frames, s.guard, Operator(auto=True))
         from .cell import save_frames
@@ -551,7 +556,8 @@ def command_run(args: Args) -> Result:
         args,
         s.folder,
         {
-            "tcp_offset_m": TCP_OFFSET_M,
+            "tcp_offset_m": s.frames.tcp_offset_m,
+            "gripper": s.frames.gripper.describe(),
             "camera_fps": CAMERA_FPS,
             "jev_color": None if args.jev_auto_color else JEV_COLOR,
             "start_joints_rad": s.start_q,
@@ -564,7 +570,7 @@ def command_run(args: Args) -> Result:
     operator = Operator(auto=args.dry_run)
     with ExitStack() as stack:
         if args.dry_run:
-            arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING)
+            arm = DryArm(s.kin, s.start_q, DEMO_START_OPENING, s.frames.tcp_offset_m)
             photo = blank_wrist(
                 stack.enter_context(
                     cameras(("overview", "jev"), s.calibrations, args.mw, None if args.jev_auto_color else JEV_COLOR)
@@ -617,7 +623,7 @@ def command_run(args: Args) -> Result:
 
 @contextmanager
 def live_env(args: Args) -> Generator:
-    """Arm (``joint_vel`` controller) and AG95, no cameras, no keyboard, no recorder."""
+    """Arm (``joint_vel`` controller) and gripper, no cameras, no keyboard, no recorder."""
     from rio_hw.middleware import ServerManager
 
     from rio.apps.kassow.orchestrator.actions import Args as OrchestratorArgs

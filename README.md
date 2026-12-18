@@ -9,7 +9,7 @@
 
 # RIO: Kassow crate-loading pilot
 
-This repository extends RIO with a Kassow + Vive + AG95 application: demonstration recording, π₀.₅ fine-tuning and serving, human-guided corrections (HG-DAgger), and a Jev-driven orchestrator with alarm-aware restart for a crate-loading pilot at the Juárez plant. Work in progress.
+This repository extends RIO with a Kassow + Vive + AG-105 application: demonstration recording, π₀.₅ fine-tuning and serving, human-guided corrections (HG-DAgger), and a Jev-driven orchestrator with alarm-aware restart for a crate-loading pilot at the Juárez plant. Work in progress.
 
 **New here?** Read [docs/architecture.md](docs/architecture.md) first: it maps every concept of the pilot case study to a module. The hands-on guide is [docs/workflow/pi05_kassow_pipeline.md](docs/workflow/pi05_kassow_pipeline.md); the application code is in [rio/apps/kassow/](rio/apps/kassow/).
 

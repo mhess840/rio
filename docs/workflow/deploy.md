@@ -29,7 +29,7 @@ A 0.6 checkpoint will not load on 3.11 / 0.4.4.
 | `POLICY` | Model | Notes |
 |----------|-------|-------|
 | `Pi05Cfg` | [openpi](https://github.com/Physical-Intelligence/openpi) pi0.5 (DROID-style) | 3 cameras, 32-dim actions, `joint_vel` |
-| `Pi05LerobotCfg` | LeRobot π₀.₅ on Kassow + AG95 | 2 cameras, 7D TCP+gripper, `task_pos_ik`, 20 Hz |
+| `Pi05LerobotCfg` | LeRobot π₀.₅ on Kassow + AG-105 | 2 cameras, 7D TCP+gripper, `task_pos_ik`, 20 Hz |
 | `Pi05LerobotJointCfg` | Same station, joint-trained π₀.₅ | 8D `j1…j7`+gripper. `pick`: joint velocities (VelCmd, `rollout/joint_servo.py`); other experiments: `moveJ`. Rejects a TCP checkpoint. |
 | `SmolVLACfg` | [lerobot SmolVLA](https://github.com/huggingface/lerobot) | 2 cameras, `joint_pos` |
 

@@ -8,11 +8,11 @@ The package's ``insert_v2`` graph calls six tools (RoboSimStudio names):
 =============================  ==============================================================
 ``robot.get_observation``      RGB, pose and intrinsics of the jev, overview and wrist cameras
 ``robot.forward_kinematics``   with ``joint_configs=[]``: the measured joints
-``robot.get_ee_pose``          the twin TCP (flange + 0.19 m) in the twin's world frame
+``robot.get_ee_pose``          the twin TCP (``Frames.tcp_offset_m``) in the twin's world frame
 ``robot.execute_trajectory``   a dense joint path (50 Hz waypoints), streamed with the
                                joint velocity servo after a safety check and operator approval
-``robot.set_grip``             AG95 opening from ``fraction_closed`` or ``width_m``
-``robot.get_gripper``          measured AG95 opening, ``position`` 1 open, 0 shut
+``robot.set_grip``             gripper opening from ``fraction_closed`` or ``width_m``
+``robot.get_gripper``          measured gripper opening, ``position`` 1 open, 0 shut
 =============================  ==============================================================
 
 Poses are in the twin's world (``twin.Frames``). Camera poses come from the
@@ -34,9 +34,10 @@ import numpy as np
 from loguru import logger
 from scipy.spatial.transform import Rotation
 
+from rio.apps.kassow import gripper as mounted
 from rio.apps.kassow.camera_calibration import CameraCalibration
 
-from .twin import JAW_STROKE_M, TCP_OFFSET_M, Frames, from_se3, se3
+from .twin import TCP_OFFSET_M, Frames, from_se3, se3
 from .workflow import Stopped
 
 CONTROL_DT_S = 0.02
@@ -61,7 +62,7 @@ FLOOR_CLEARANCE_M = 0.03
 CARTON_THICKNESS_M = 0.024
 """What a dry run pretends the closed jaws stopped on."""
 GRIPPER_SETTLE_S = 1.5
-"""AG95 feedback arrives at about 2 Hz; wait for a fresh reading."""
+"""Gripper feedback arrives at about 2 Hz; wait for a fresh reading."""
 MAX_MODEL_OFFSET_M = 0.010
 MAX_MODEL_OFFSET_DEG = 3.0
 """Largest gap between the package's arm model and the controller's TCP that the correction may take up.
@@ -102,12 +103,13 @@ the tray's rim during the reach, 2026-11-24)."""
 
 
 def FINGER_POINTS(opening: float) -> np.ndarray:
-    """Points on both AG95 fingers in the TCP frame (jaws along y, approach along z) for ``opening`` (0..1).
+    """Points on both fingers in the TCP frame (jaws along y, approach along z) for ``opening`` (0..1).
 
-    Inner pad faces at +-half the jaw distance, the finger body 12 mm behind them; along x the pad width
+    Inner pad faces at +-half the measured jaw distance of the mounted AG-105 (whatever gripper the package
+    models), the finger body 12 mm behind them; along x the pad width
     (21 mm); along z from 20 mm behind the TCP to the fingertip, 17 mm beyond it (pad depth 34 mm).
     """
-    half = 0.5 * float(np.clip(opening, 0.0, 1.0)) * JAW_STROKE_M
+    half = 0.5 * mounted.width_m(opening)
     return np.array(
         [
             [x, s * (half + d), z]
@@ -153,7 +155,7 @@ class Guard:
     def problems(self, path: np.ndarray, q_now: np.ndarray, dt: float, opening: float | None = None) -> list[str]:
         """Every reason not to run ``path`` (rows of 7 joint angles, spaced ``dt``) from ``q_now``.
 
-        ``opening`` (AG95, 0..1) places the fingers for the obstacle check; None skips it.
+        ``opening`` (0..1) places the fingers for the obstacle check; None skips it.
         """
         out = []
         if path.ndim != 2 or path.shape[1] != 7 or not np.isfinite(path).all():
@@ -191,7 +193,7 @@ class Guard:
         return out
 
     def finger_clearance(self, q: np.ndarray, opening: float) -> float:
-        """Smallest distance from the AG95 fingers at ``q`` to an obstacle box (0 inside one)."""
+        """Smallest distance from the fingers at ``q`` to an obstacle box (0 inside one)."""
         p, r = self.kin.tcp(q)
         rot = r.as_matrix()
         points = p + FINGER_POINTS(opening) @ rot.T
@@ -290,7 +292,7 @@ class CellTools:
         self.frames_dir = frames_dir
         self._observations = 0
         self.opening_cmd: float | None = None
-        """Last commanded AG95 opening; the finger check uses it."""
+        """Last commanded gripper opening; the finger check uses it."""
         self.arm = arm
         self.photo = photo
         self.calibrations = calibrations
@@ -355,7 +357,7 @@ class CellTools:
         if not hasattr(kin, "model_tcp"):
             return
         flange = self.arm.world_flange()
-        p_real = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        p_real = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, self.frames.tcp_offset_m]
         p_model, r_model = kin.model_tcp(q)
         offset_p = p_real - p_model
         offset_r = Rotation.from_matrix(flange[:3, :3] @ r_model.as_matrix().T)
@@ -369,11 +371,11 @@ class CellTools:
         """The TCP (between the pads) in the world, through the real flange and adapter plate."""
         flange = self.arm.world_flange()
         tcp = flange.copy()
-        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, self.frames.tcp_offset_m]
         return {"pose": se3(tcp)}
 
     def get_gripper(self) -> dict[str, Any]:
-        """Measured AG95 opening, 1 open and 0 shut (the twin's ``position``)."""
+        """Measured gripper opening, 1 open and 0 shut (the twin's ``position``)."""
         return {"position": float(self.arm.opening())}
 
     # --- moving ---------------------------------------------------------------
@@ -413,16 +415,17 @@ class CellTools:
         ramp_steps: int = 0,
         settle_steps: int = 0,
     ) -> dict[str, Any]:
-        """Drive the AG95. ``fraction_closed`` 0 is open, 1 shut; ``width_m`` is the jaw distance."""
+        """Drive the gripper. ``fraction_closed`` 0 is open, 1 shut; ``width_m`` is the jaw distance in the package's
+        gripper model (``Frames.gripper``)."""
         if fraction_closed is not None and width_m is None:
             opening = 1.0 - float(fraction_closed)
         elif width_m is not None and fraction_closed is None:
-            opening = float(width_m) / JAW_STROKE_M
+            opening = self.frames.gripper.opening(float(width_m))
         else:
             raise ValueError("give exactly one of fraction_closed and width_m")
         opening = float(np.clip(opening, 0.0, 1.0))
         wait = max(GRIPPER_SETTLE_S, (ramp_steps + settle_steps) * CONTROL_DT_S)
-        print(f"    gripper -> opening {opening:.2f} ({1000 * opening * JAW_STROKE_M:.0f} mm)", flush=True)
+        print(f"    gripper -> opening {opening:.2f} ({1000 * mounted.width_m(opening):.0f} mm)", flush=True)
         self.arm.set_opening(opening, wait)
         self.opening_cmd = opening
         return {"opening": opening}
@@ -437,8 +440,9 @@ class DryArm:
     A closed gripper reports a held carton, so ``check_grip`` passes and the dry run goes on to the insert.
     """
 
-    def __init__(self, kin: Any, q0: np.ndarray, opening: float = 0.66) -> None:
+    def __init__(self, kin: Any, q0: np.ndarray, opening: float = 0.66, tcp_offset_m: float = TCP_OFFSET_M) -> None:
         self.kin = kin
+        self.tcp_offset_m = tcp_offset_m
         self.q = np.asarray(q0, dtype=float).copy()
         self.commanded = opening
 
@@ -449,7 +453,7 @@ class DryArm:
         p, r = self.kin.tcp(self.q)
         out = np.eye(4)
         out[:3, :3] = r.as_matrix()
-        out[:3, 3] = p - r.apply([0.0, 0.0, TCP_OFFSET_M])
+        out[:3, 3] = p - r.apply([0.0, 0.0, self.tcp_offset_m])
         return out
 
     def follow(self, path: np.ndarray, dt: float, should_stop: Callable[[], bool]) -> None:
@@ -457,7 +461,7 @@ class DryArm:
         self.q = np.asarray(path[-1], dtype=float).copy()
 
     def opening(self) -> float:
-        return max(self.commanded, CARTON_THICKNESS_M / JAW_STROKE_M) if self.commanded < 0.2 else self.commanded
+        return max(self.commanded, mounted.opening_for_width(CARTON_THICKNESS_M)) if self.commanded < 0.2 else self.commanded
 
     def set_opening(self, opening: float, wait_s: float) -> None:
         del wait_s
@@ -465,7 +469,7 @@ class DryArm:
 
 
 class LiveArm:
-    """The Kassow (``joint_vel`` controller) and the AG95 of a started environment.
+    """The Kassow (``joint_vel`` controller) and the gripper of a started environment.
 
     Args:
         env: Started environment whose arm runs the ``joint_vel`` controller.
@@ -530,7 +534,7 @@ class LiveArm:
         logger.info("path done, {} waypoints", last)
 
     def opening(self) -> float:
-        """Measured AG95 opening; waits for the first feedback (about 2 Hz) after a start.
+        """Measured gripper opening; waits for the first feedback (about 2 Hz) after a start.
 
         Raises:
             RuntimeError: No gripper feedback within 3 s.
@@ -543,7 +547,7 @@ class LiveArm:
             if isinstance(state, dict) and "gripper_position" in state:
                 return float(np.asarray(state["gripper_position"]).reshape(-1)[0])
             if time.now() > deadline:
-                raise RuntimeError("no AG95 feedback")
+                raise RuntimeError("no gripper feedback")
             time.sleep(0.1)
 
     def set_opening(self, opening: float, wait_s: float) -> None:

@@ -104,7 +104,7 @@ lost or if the command runs ahead of the measured TCP. See
 for SteamVR setup. The loop, calibration and key handling live in `rio/apps/vive/` and work for any single-arm station;
 station-specific start-pose homing is injected (Kassow: `rio/apps/kassow/homing.py`, `--go-home-on-save`).
 
-The Kassow arm with an AG95 gripper has its own entry point and experiment handling:
+The Kassow arm with an AG-105 gripper has its own entry point and experiment handling:
 
 ```bash
 uv run -m rio.apps.kassow.teleop --experiment sort --go-home-on-save
@@ -139,7 +139,7 @@ Bring this up in stages, since it drives a real arm:
 | `G1Station` | `examples/cfg/humanoid.py` | Humanoid whole-body (XRobotoolkit) | `teleop_humanoid` |
 | `KassowStation` | `rio/apps/kassow/stations/kassow.py` | EEF (Spacemouse), Kassow arm | `teleop_eef` (`teleop_joint_vel` for `joint_vel`) |
 | `KassowViveStation` | `rio/apps/kassow/stations/kassow_vive.py` | Absolute pose (Vive), Kassow arm | `teleop_vive_hand` |
-| `KassowViveGripperStation` | `rio/apps/kassow/stations/kassow_vive_gripper.py` | Absolute pose (Vive) + AG95 + 2 RealSense | `rio.apps.kassow.teleop` |
+| `KassowViveGripperStation` | `rio/apps/kassow/stations/kassow_vive_gripper.py` | Absolute pose (Vive) + AG-105 + 2 RealSense | `rio.apps.kassow.teleop` |
 
 ---
 

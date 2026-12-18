@@ -93,6 +93,6 @@ def test_fingertips_sit_on_the_flange_z_axis_and_come_closer_when_open():
     down = np.array([0.4, 0.1, 0.5, np.pi, 0.0, 0.0])
     closed = gripper_tips(np.concatenate([down, [0.0]])[None])[0]
     opened = gripper_tips(np.concatenate([down, [1.0]])[None])[0]
-    np.testing.assert_allclose(closed, [0.4, 0.1, 0.3], atol=1e-9)
-    np.testing.assert_allclose(opened, [0.4, 0.1, 0.315], atol=1e-9)
+    np.testing.assert_allclose(closed, [0.4, 0.1, 0.5 - 0.2405], atol=1e-9)
+    np.testing.assert_allclose(opened, [0.4, 0.1, 0.5 - 0.2126], atol=1e-9)
     np.testing.assert_allclose(gripper_tips(down[None], opening=0.0)[0], closed)

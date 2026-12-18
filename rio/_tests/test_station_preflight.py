@@ -25,7 +25,7 @@ def _read_only_station():
     station = KassowViveGripperStation()
     for node in ("teleop", "teleop_keyboard", "teleop_clicker", "recorder", "visualizer"):
         setattr(station, node, None)
-    # The AG95 otherwise drives to its startup opening when the node starts.
+    # The AG-105 otherwise drives to its startup opening when the node starts.
     station.gripper_cfg.startup_position = None
     return station
 

@@ -1,4 +1,4 @@
-"""Kassow + AG95 + 2 RealSense cameras for a LeRobot π₀.₅ checkpoint.
+"""Kassow + AG-105 + 2 RealSense cameras for a LeRobot π₀.₅ checkpoint.
 
 Run with:
 
@@ -78,7 +78,7 @@ class Pi05LerobotCfg(KassowViveGripperStation):
         policy_path: str | None = None
         compile: bool = False
         device: str = "cuda:0"
-        # Match convert_pi05: AG95 is two-state. Set False for a continuous gripper.
+        # Match convert_pi05: AG-105 is two-state. Set False for a continuous gripper.
         binarize_gripper: bool = True
         gripper_close: float = 0.0
         gripper_open: float = 0.7

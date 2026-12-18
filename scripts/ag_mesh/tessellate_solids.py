@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 RIO Developers
 # SPDX-License-Identifier: Apache-2.0
 
-"""AG95 STEP solids -> one named triangle soup (mm) per part, with gmsh. See README.md.
+"""DH AG gripper STEP solids -> one named triangle soup (mm) per part, with gmsh. See README.md.
 
 Usage: tessellate_solids.py <assembly.step> <parts.npz>
 """

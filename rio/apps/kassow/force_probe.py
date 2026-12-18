@@ -23,7 +23,7 @@ pendant, then let go of the arm)::
     ...
     uv run python -m rio.apps.kassow.force_probe analyze
 
-``grip`` needs the AG95 serial port, so no station may be running.
+``grip`` needs the AG-105 serial port, so no station may be running.
 
 Slow motion while logging (jog with the pendant during the sample)::
 
@@ -94,12 +94,12 @@ class Sweep:
 
 @dataclass
 class Grip:
-    """Open or close the AG95 at a set force and report whether it holds an object."""
+    """Open or close the AG-105 at a set force and report whether it holds an object."""
 
     action: str
     """``open`` or ``close``."""
     force: int = 100
-    """Grip force in percent (AG95 accepts 20-100)."""
+    """Grip force in percent (AG-105 accepts 20-100)."""
     port: str = ""
     """Serial device. Empty: ``RIO_GRIPPER_PORT`` / the station default."""
 
@@ -274,12 +274,12 @@ def run_sweep(args: Sweep, q0: np.ndarray | None = None) -> Path | None:
     return path
 
 
-# AG95 register 0x0201 (grip state) values.
+# AG-105 register 0x0201 (grip state) values.
 GRIP_STATES = {0: "moving", 1: "reached target, no object", 2: "object caught", 3: "object dropped"}
 
 
 def run_grip(args: Grip) -> None:
-    """Set the AG95 force, move to fully open or closed, then print the grip state."""
+    """Set the AG-105 force, move to fully open or closed, then print the grip state."""
     from rio_hw.robots.utils.ag_driver import AgGripperDriver
 
     from rio.apps.kassow.hardware import GRIPPER_PORT

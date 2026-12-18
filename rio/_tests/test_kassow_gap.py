@@ -222,7 +222,9 @@ def test_finger_points_follow_the_opening():
     from rio.apps.kassow.gap.cell import FINGER_POINTS
 
     wide, narrow = FINGER_POINTS(0.66), FINGER_POINTS(0.4)
-    assert np.max(np.abs(wide[:, 1])) == pytest.approx(0.5 * 0.66 * 0.095 + 0.012)
+    from rio.apps.kassow.gripper import width_m
+
+    assert np.max(np.abs(wide[:, 1])) == pytest.approx(0.5 * width_m(0.66) + 0.012)  # the real AG-105, not the model
     assert np.max(np.abs(narrow[:, 1])) < np.max(np.abs(wide[:, 1]))
     assert np.max(wide[:, 2]) == pytest.approx(0.017)
 

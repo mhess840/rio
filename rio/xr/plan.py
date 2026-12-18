@@ -5,7 +5,7 @@
 
 Actions are absolute flange poses ``[x, y, z, rx, ry, rz, gripper]`` (rotation vector),
 the same frame the Kassow reports as ``eef_pose``. The fingertips sit on the flange z
-axis, :data:`GRIPPER_TIP_Z_M` away, closer when the AG95 opens.
+axis, :data:`GRIPPER_TIP_Z_M` away, closer when the AG-105 opens.
 """
 
 from __future__ import annotations
@@ -22,8 +22,10 @@ OPEN = (0.3, 0.85, 1.0, 1.0)
 CLOSED = (1.0, 0.45, 0.15, 1.0)
 GRIPPER_CLOSED_BELOW = 0.35
 GOAL = (1.0, 1.0, 1.0, 1.0)
-# AG95 datasheet, flange to fingertip: 200 mm fully closed, 185 mm fully open.
-GRIPPER_TIP_Z_M = (0.200, 0.185)
+# DH AG-105-145 on its 5 mm adapter plate, flange to fingertip for the openings in GRIPPER_TIP_OPENINGS (0 closed,
+# 1 open), from the STEP model's linkage (scripts/ag_mesh); measured 2026-12-18: ~240 mm closed.
+GRIPPER_TIP_OPENINGS = (0.0, 0.25, 0.5, 0.75, 1.0)
+GRIPPER_TIP_Z_M = (0.2405, 0.2403, 0.2363, 0.2277, 0.2126)
 
 
 def gripper_tips(poses: np.ndarray, *, opening: float | None = None) -> np.ndarray:
@@ -47,8 +49,7 @@ def gripper_tips(poses: np.ndarray, *, opening: float | None = None) -> np.ndarr
         grip = poses[:, 6]
     else:
         grip = np.zeros(len(poses))
-    closed, opened = GRIPPER_TIP_Z_M
-    reach = closed + (opened - closed) * np.clip(grip, 0.0, 1.0)
+    reach = np.interp(np.clip(grip, 0.0, 1.0), GRIPPER_TIP_OPENINGS, GRIPPER_TIP_Z_M)
     z_axis = Rotation.from_rotvec(poses[:, 3:6]).as_matrix()[:, :, 2]
     return poses[:, :3] + z_axis * reach[:, None]
 

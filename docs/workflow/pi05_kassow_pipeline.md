@@ -1,6 +1,6 @@
 # Kassow π₀.₅ pipeline — acquisition, conversion, training, inference
 
-This is the path used on the Kassow + AG95 station. It is not the xArm / OpenPI DROID path (`Pi05Cfg`, `docs/workflow/pi0_droid_finetuning.md`).
+This is the path used on the Kassow + AG-105 station. It is not the xArm / OpenPI DROID path (`Pi05Cfg`, `docs/workflow/pi0_droid_finetuning.md`).
 
 Control of the arm is Cartesian (`task_pos_ik`): the policy outputs a TCP pose, and the arm node turns that into joint velocity. The policy’s proprioceptive input is not that TCP pose. It is seven joint angles plus the gripper.
 
@@ -99,7 +99,7 @@ What it does:
 
 - A Vive tracker gives an absolute wrist pose. Motion is applied only while the clutch is held (`c`). The clutch snapshots the tracker and the current TCP together; later motion is the delta from that pair. There is no fixed SteamVR-to-robot calibration.
 - The arm follows in Cartesian space. `KassowViveStation.ArmCfg.robot_controller` is `task_pos_ik` (`ik_kp=12`). The recorded action is the commanded TCP (`arm_target_pose`), not a second measured pose.
-- The gripper is an AG95 on serial (`AgGripper`). Open is `0.7`, close is `0.0`. `gripper_position` is the hardware reading at `feedback_freq=2` Hz; `gripper_commanded_position` is the last successfully written target. A command no longer overwrites the measured opening.
+- The gripper is an AG-105 on serial (`AgGripper`). Open is `0.7`, close is `0.0`. `gripper_position` is the hardware reading at `feedback_freq=2` Hz; `gripper_commanded_position` is the last successfully written target. A command no longer overwrites the measured opening.
 - Two RealSense cameras, color only, 480×640. `camera_1` is serial `112322070077` (wrist). `camera_2` is serial `262522075082` (overview). Each camera thread runs at 30 Hz and writes the newest frame into a ring buffer.
 - The teleop loop runs at 100 Hz. On each tick it builds the action, sends it, then calls `env.get_state(action=action)`. That call copies the latest camera frames from the ring buffers and the current joint and gripper readings. Those are not given one shared capture timestamp.
 - Recording: `n` starts a trajectory, `s` saves it. Files go to `experiments/<name>/raw` of the active experiment (or `data/kassow_vive_gripper/` without one) as robodm `traj_XXXX.vla`.
@@ -111,8 +111,8 @@ Keys inside a `.vla` that the converter requires:
 | `observation/cameras/camera_1/rgb` | wrist RGB |
 | `observation/cameras/camera_2/rgb` | overview RGB |
 | `observation/proprio_joints` | 7 joint angles, rad |
-| `observation/gripper_position` | AG95 opening, about 0–1 |
-| `observation/gripper_commanded_position` | optional, last AG95 target; new recordings preserve it separately |
+| `observation/gripper_position` | AG-105 opening, about 0–1 |
+| `observation/gripper_commanded_position` | optional, last AG-105 target; new recordings preserve it separately |
 | `action` | commanded TCP: xyz (m) + rotvec + gripper |
 
 `observation/proprio` is always the measured joints plus the gripper opening, in every action space and for

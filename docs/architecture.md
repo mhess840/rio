@@ -74,7 +74,7 @@ stateDiagram-v2
 | Data conversion to LeRobot | `rio/data/convert_pi05/`, `rio/apps/kassow/convert.py` | |
 
 Not in the code: the second Kassow arm, the physical safety concept, a System 1/System 2 task-graph generator, serial-number reading.
-The gripper is driven as `AgGripper` (AG95).
+The gripper is driven as `AgGripper` (AG-105).
 
 ## Reading order
 

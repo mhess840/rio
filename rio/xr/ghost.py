@@ -23,11 +23,12 @@ GHOST = (0.75, 0.9, 1.0, 0.28)
 GHOST_JOINT = (0.85, 0.95, 1.0, 0.45)
 ARM_RADIUS_M = 0.045
 JOINT_RADIUS_M = 0.06
-# AG95: body along the flange z axis, then two fingers that open along the flange x axis.
-GRIPPER_BODY_M = 0.13
-GRIPPER_FINGER_M = 0.065
-GRIPPER_STROKE_M = 0.095
-# The AG95 sits on the Kassow flange turned by 90 deg: its fingers close along the flange y axis.
+# DH AG-105-145 (the Kassow's gripper; until 2026-12-18 the code assumed an AG95) on a 5 mm adapter plate: body along
+# the flange z axis, then two fingers that open along the flange x axis (STEP: 212.6 mm flange to tip open, 145 mm stroke).
+GRIPPER_BODY_M = 0.1395
+GRIPPER_FINGER_M = 0.073
+GRIPPER_STROKE_M = 0.145
+# The gripper sits on the Kassow flange turned by 90 deg: its fingers close along the flange y axis.
 GRIPPER_YAW_DEG = 90.0
 
 
@@ -92,7 +93,7 @@ def default_gripper_path() -> Path:
 
 
 class GripperModel:
-    """A parallel-linkage gripper (AG95) from ``scripts/ag95_step_to_mesh.py``, in the flange frame.
+    """A parallel-linkage gripper (AG-105, or AG95) from ``scripts/ag_mesh/build.py``, in the flange frame.
 
     The housing is fixed. Per side, the proximal link turns about ``pivot`` and the parallel
     rod about ``rod_pivot`` by the same angle; the fingertip group shifts by the arc the
@@ -187,7 +188,7 @@ def mount(flange: np.ndarray) -> np.ndarray:
 
 
 def gripper_parts(flange: np.ndarray, opening: float) -> list[tuple[np.ndarray, np.ndarray]]:
-    """AG95 sketch on the gripper frame ``flange`` (see :func:`mount`): body along z, fingers open along x."""
+    """Gripper sketch on the gripper frame ``flange`` (see :func:`mount`): body along z, fingers open along x."""
     origin, x_axis, z_axis = flange[:3, 3], flange[:3, 0], flange[:3, 2]
     palm = origin + z_axis * GRIPPER_BODY_M
     parts = [tube(origin, palm, ARM_RADIUS_M * 1.2)]
@@ -206,7 +207,7 @@ def ghost_items(
     color: tuple[float, float, float, float] = GHOST,
     joint_color: tuple[float, float, float, float] = GHOST_JOINT,
 ) -> tuple[Mesh, Mesh]:
-    """Tubes between joint centres plus an AG95 sketch, and spheres at the joints.
+    """Tubes between joint centres plus a gripper sketch, and spheres at the joints.
 
     Args:
         joints: ``(K, 3)`` joint centres from the base outwards, flange last.

@@ -13,7 +13,7 @@ flowchart LR
     A --> B --> C --> D --> E
 ```
 
-The Kassow + AG95 station has its own end-to-end guide with experiment switching (pick, sort, organize, open) and the Jev crate orchestrator: [Kassow π₀.₅ pipeline](pi05_kassow_pipeline.md).
+The Kassow + AG-105 station has its own end-to-end guide with experiment switching (pick, sort, organize, open) and the Jev crate orchestrator: [Kassow π₀.₅ pipeline](pi05_kassow_pipeline.md).
 
 ## Steps
 
@@ -40,7 +40,7 @@ Use a teleoperation script to control the robot and record demonstrations. RIO s
 | SO100 leader-follower | `examples/cfg/so100.py` | `examples.teleop_leader_follower` | — |
 | SO100 bimanual | `examples/cfg/bimanual_so100.py` | `examples.teleop_leader_follower` | — |
 | Vive tracker (+ Manus hand) | `examples/cfg/ur_vive_inspire.py`, `rio/apps/kassow/stations/kassow_vive_inspire.py` | `examples.teleop_vive_hand` | [Quick Start](../quickstart.md) |
-| Vive tracker, Kassow + AG95 | `rio/apps/kassow/stations/kassow_vive_gripper.py` | `rio.apps.kassow.teleop` | [Kassow pipeline](pi05_kassow_pipeline.md) |
+| Vive tracker, Kassow + AG-105 | `rio/apps/kassow/stations/kassow_vive_gripper.py` | `rio.apps.kassow.teleop` | [Kassow pipeline](pi05_kassow_pipeline.md) |
 
 Run `uv run -m examples.cfg` to list all registered stations. Set `STATION=<ClassName>` before running any script.
 

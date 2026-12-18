@@ -115,8 +115,8 @@ uv run python -m rio.xr.robodk ~/Downloads/Kassow-Robots-KR1018.robot
 ```
 
 schreibt `experiments/xr/arm_mesh.npz` (nicht im Repo). Der Konverter prueft die
-DH-Kette gegen die URDF und bricht bei Abweichung ab. Den AG95 aus der STEP-Datei
-wandelt `scripts/ag95_mesh/` um (siehe README dort); ohne ihn zeigt der Geist eine Greifer-Skizze.
+DH-Kette gegen die URDF und bricht bei Abweichung ab. Den AG-105 aus der STEP-Datei
+wandelt `scripts/ag_mesh/` um (siehe README dort); ohne ihn zeigt der Geist eine Greifer-Skizze.
 
 Faellt WiVRn aus (Headset aus, Verbindung neu), baut die Anzeige ihre Session nach
 3 s selbst neu auf. Abgelegte Controller loesen keinen Neustart aus.

@@ -11,7 +11,7 @@ headset sees the controller, then:
     uv run python -m rio.apps.kassow.xr.calibrate              # Enter before every moveJ
 
 Only the arm is connected. The gripper node is left out on purpose: its start-up
-would open the AG95 and drop the controller. The arm only goes up from the start
+would open the AG-105 and drop the controller. The arm only goes up from the start
 pose and tilts about the TCP. The last pose is the start pose again; a different
 controller reading there means the controller slipped or the headset jumped.
 """
@@ -89,7 +89,7 @@ class Args(GotoArgs):
     accept_any: bool = False
     """Apply and save the fit even when it fails the slip or residual check."""
     url: str = DEFAULT_URL
-    # The gripper stays disconnected: its start-up would open the AG95 and drop the controller.
+    # The gripper stays disconnected: its start-up would open the AG-105 and drop the controller.
     gripper: str | None = None
     gripper_cfg: None = None  # ty: ignore[invalid-attribute-override]
 

@@ -142,6 +142,6 @@ class BaseEmbodiment(ABC, Generic[ObsType]):
         now = time.now()
         if t_cmd_target <= now:
             # Background encode or a hitch can make the 100 Hz stamp late;
-            # AG95 moveG asserts on past times and would kill teleop.
+            # AG-105 moveG asserts on past times and would kill teleop.
             t_cmd_target = now + 0.01
         gripper.moveG([float(gripper_cmd)], t_cmd_target)

@@ -16,8 +16,8 @@ reports when the package's files differ from that version.
 
 Frames: ``world`` is the twin's world, the table's work surface lifted by the
 table height. ``base`` is the Kassow base, as the controller reports poses.
-The controller's TCP is the flange; the twin's TCP is 0.19 m further out along
-the flange's z axis (between the AG95 finger pads).
+The controller's TCP is the flange; the twin's TCP is further out along the
+flange's z axis, between the finger pads (``Frames.tcp_offset_m``).
 """
 
 from __future__ import annotations
@@ -32,17 +32,43 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from rio.apps.kassow import gripper as mounted
+from rio.apps.kassow.gripper import PolicyGripper
+
 DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap_policy_v5" / "kassow_sort_steckinlay"
 """The repo copy of the package's twin folder, used unless ``--package`` or ``$RIO_GAP_TWIN`` says otherwise."""
 
 TCP_OFFSET_M = 0.242
-"""TCP (between the AG95 pads) along the flange's z axis: the AG95's 0.19 m, the 22 mm spacer under it
-(17 mm standoffs + 5 mm camera bracket) and the real fingers' extra 30 mm (fingertips measured at 245 mm from
-the flange, 2026-11-25). The package's ``kin.TCP_OFFSET`` and ``scene.py`` say the same since its 4th version
-(15:06); the pad position itself is still to be confirmed by measuring the pads."""
+"""TCP of the AG95 packages (v4, v5) along the flange's z axis. They model an AG95 (0.19 m) on a 22 mm spacer
+with 30 mm longer fingers to match the fingertips measured at 245 mm (2026-11-25); the gripper is in fact an
+AG-105-145 on a 5 mm plate, fingertips 240 mm out when shut (2026-12-18). An AG-105 package brings its own TCP
+(``kin.TCP_OFFSET``), checked by :func:`check_tcp_offset`."""
 
-JAW_STROKE_M = 0.095
-"""AG95 jaw distance at opening 1.0; the twin's gripper ``span``."""
+
+AG95_PACKAGE = PolicyGripper.from_model(None)
+"""The widths of a package that declares no gripper (all packages before 2026-12-18)."""
+
+
+def check_tcp_offset(tcp_offset_m: float, gripper: PolicyGripper) -> float:
+    """The package's TCP distance from the flange, if it fits the gripper it declares.
+
+    Raises:
+        ValueError: An AG95 package's TCP differs from :data:`TCP_OFFSET_M`, or an AG-105 package's TCP is not
+            on the finger pads of the mounted gripper when shut.
+    """
+    tcp = float(tcp_offset_m)
+    if gripper.legacy_ag95:
+        if not np.isclose(tcp, TCP_OFFSET_M):
+            raise ValueError(f"AG95 package TCP {tcp} m, the cell's is {TCP_OFFSET_M} m")
+        return tcp
+    tip = mounted.FINGERTIP_FROM_FLANGE_M[0]
+    if not tip - mounted.PAD_LENGTH_M <= tcp <= tip:
+        raise ValueError(
+            f"{gripper.model} package TCP {tcp} m is not on the pads ({tip - mounted.PAD_LENGTH_M:.4f}..{tip} m "
+            f"from the flange, {mounted.MODEL} on its {1000 * mounted.ADAPTER_PLATE_M:.0f} mm plate)"
+        )
+    return tcp
+
 
 START_TILT_DEG = 23.0
 """The demonstrated carton tilt from vertical (``scene.START_TILT_DEG``)."""
@@ -130,20 +156,27 @@ class Frames:
     Attributes:
         table_height_m: Work surface above the world origin (the floor).
         world_from_base: ``4 x 4`` pose of the Kassow base in the world.
+        tcp_offset_m: The package's TCP (between the pads) along the flange's z axis.
+        gripper: How the package's jaw widths map to the mounted gripper's opening.
     """
 
     table_height_m: float
     world_from_base: np.ndarray
+    tcp_offset_m: float = TCP_OFFSET_M
+    gripper: PolicyGripper = AG95_PACKAGE
 
     @classmethod
-    def from_scene(cls, scene: dict) -> Frames:
-        """Frames from ``scene.json``: the measured base mount on the work surface plus the table height."""
+    def from_scene(cls, scene: dict, tcp_offset_m: float = TCP_OFFSET_M) -> Frames:
+        """Frames from ``scene.json``: the measured base mount on the work surface plus the table height, and the
+        gripper the package declares (``gripper.model``; none: AG95)."""
         height = float(scene["table"]["height_above_floor_m"])
         mount = np.asarray(scene["robot"]["base_pose_work_surface"], dtype=float)
         pose = np.eye(4)
         pose[:3, :3] = Rotation.from_quat(mount[3:7]).as_matrix()
         pose[:3, 3] = mount[:3] + np.array([0.0, 0.0, height])
-        return cls(table_height_m=height, world_from_base=pose)
+        model = scene.get("gripper", {}).get("model")
+        return cls(table_height_m=height, world_from_base=pose, tcp_offset_m=tcp_offset_m,
+                   gripper=PolicyGripper.from_model(model))  # fmt: skip
 
     def world_from_flange(self, eef_pose: np.ndarray) -> np.ndarray:
         """``4 x 4`` flange pose in the world from the controller's pose6 (xyz, rotation vector) in the base."""
@@ -157,7 +190,7 @@ class Frames:
         """``4 x 4`` TCP pose (between the pads) in the world from the controller's flange pose6."""
         flange = self.world_from_flange(eef_pose)
         tcp = flange.copy()
-        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, TCP_OFFSET_M]
+        tcp[:3, 3] = flange[:3, 3] + flange[:3, :3] @ [0.0, 0.0, self.tcp_offset_m]
         return tcp
 
     def to_world(self, base_from_x: np.ndarray) -> np.ndarray:

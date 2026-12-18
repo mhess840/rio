@@ -58,7 +58,7 @@ class KassowStation:
         baudrate: int = 115200
         member_id: int = 1
         timeout: float = 0.1
-        # Let the AG95 execute one final position command instead of streaming
+        # Let the AG-105 execute one final position command instead of streaming
         # interpolated RS-485 waypoints.
         max_gripper_speed: float | None = None
         force: int = 100

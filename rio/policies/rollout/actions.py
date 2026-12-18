@@ -37,7 +37,7 @@ def _as_action_np(
     gripper_open: float = 0.7,
     gripper_threshold: float | None = None,
 ) -> np.ndarray:
-    """CPU float32 action; optionally fold rotvec and snap AG95 after interpolation."""
+    """CPU float32 action; optionally fold rotvec and snap AG-105 after interpolation."""
     if hasattr(action, "detach"):
         action = action.detach().cpu().numpy()
     x = np.asarray(action, dtype=np.float32).reshape(-1)[:action_dim]

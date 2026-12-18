@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 RIO Developers
 # SPDX-License-Identifier: Apache-2.0
 
-"""AG95 STEP housing -> triangle soup (mm), with OpenCascade. See README.md.
+"""DH AG gripper STEP housing -> triangle soup (mm), with OpenCascade. See README.md.
 
 The housing is stored as a surface model, which gmsh does not import: every face
 that belongs to no solid is meshed here.

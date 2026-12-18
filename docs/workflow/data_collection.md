@@ -100,7 +100,7 @@ Select your station by setting `STATION=<ClassName>` before running. Run `uv run
 
     See [Gello](../hardware/teleop/gello.md) for setup instructions.
 
-=== "Kassow + Vive + AG95"
+=== "Kassow + Vive + AG-105"
 
     Absolute-pose Vive tracking with a clutch (`c`), recording with `n` / `s`. Details, experiments and DAgger are in the
     [Kassow π₀.₅ pipeline](pi05_kassow_pipeline.md).

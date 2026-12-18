@@ -3,7 +3,7 @@
 
 """What a GaP rollout keeps beyond the graph's own log: proprioception and a manifest.
 
-``ProprioRecorder`` samples the arm and the AG95 at a fixed rate for the whole run and writes ``proprio.npz``.
+``ProprioRecorder`` samples the arm and the gripper at a fixed rate for the whole run and writes ``proprio.npz``.
 ``write_manifest`` stores what is needed to reproduce or cite the run: code versions (commit plus the uncommitted
 diff as ``code/<repo>.patch``), the policy's files and hashes, the calibrations, the run's arguments and the
 operator's note on the start state.
@@ -29,7 +29,7 @@ from rio.apps.kassow.camera_calibration import PACKAGED_CALIBRATION_DIR
 ARM_FIELDS = ("joint_q", "joint_qd", "joint_tau", "eef_pose", "alarm_code", "timestamp")
 """Arm state fields kept per sample (``eef_pose``: the controller's flange pose6 in the base frame)."""
 GRIPPER_FIELDS = ("gripper_position", "gripper_commanded_position", "timestamp")
-"""AG95 state fields kept per sample (positions 0 shut .. 1 open; feedback arrives at about 2 Hz)."""
+"""Gripper state fields kept per sample (positions 0 shut .. 1 open; feedback arrives at about 2 Hz)."""
 
 
 class ProprioRecorder:

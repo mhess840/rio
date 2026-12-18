@@ -1,4 +1,4 @@
-"""Kassow setup with Vive teleoperation, an AG95 gripper, and RealSense cameras."""
+"""Kassow setup with Vive teleoperation, an AG-105 gripper, and RealSense cameras."""
 
 from dataclasses import dataclass, field
 
@@ -15,7 +15,7 @@ TASK = "kassow_vive_gripper"
 
 @dataclass
 class KassowViveGripperStation(KassowViveStation):
-    """Kassow arm driven by Vive, with an AG95 gripper and RealSense cameras."""
+    """Kassow arm driven by Vive, with an AG-105 gripper and RealSense cameras."""
 
     experiment: str = ""
     overview_serial: str | None = None
@@ -41,7 +41,7 @@ class KassowViveGripperStation(KassowViveStation):
         freq: int = 30
 
     gripper: str | None = "AgGripper"
-    # The Vive base station has no gripper (``None`` hides it from its CLI); this one adds the AG95.
+    # The Vive base station has no gripper (``None`` hides it from its CLI); this one adds the AG-105.
     gripper_cfg: GripperCfg = field(default_factory=GripperCfg)  # ty: ignore[invalid-attribute-override]
 
     cameras: dict[str, Camera] = field(

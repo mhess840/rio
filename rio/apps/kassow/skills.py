@@ -49,7 +49,7 @@ class Skills(Protocol):
 
 
 class KassowSkills:
-    """Skills on a started environment with a Kassow arm and an AG95 gripper.
+    """Skills on a started environment with a Kassow arm and an AG-105 gripper.
 
     Args:
         env: Started environment.
