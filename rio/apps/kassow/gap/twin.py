@@ -41,7 +41,7 @@ DEFAULT_PACKAGE = Path(__file__).resolve().parents[4] / "policies" / "kassow_gap
 TCP_OFFSET_M = 0.242
 """TCP of the AG95 packages (v4, v5) along the flange's z axis. They model an AG95 (0.19 m) on a 22 mm spacer
 with 30 mm longer fingers to match the fingertips measured at 245 mm (2026-11-25); the gripper is in fact an
-AG-105-145 on a 5 mm plate, fingertips 240 mm out when shut (2026-12-18). An AG-105 package brings its own TCP
+AG-105-145 on the same 22 mm stack, fingertips 257 mm out when shut (2026-12-18). An AG-105 package brings its own TCP
 (``kin.TCP_OFFSET``), checked by :func:`check_tcp_offset`."""
 
 
@@ -65,7 +65,7 @@ def check_tcp_offset(tcp_offset_m: float, gripper: PolicyGripper) -> float:
     if not tip - mounted.PAD_LENGTH_M <= tcp <= tip:
         raise ValueError(
             f"{gripper.model} package TCP {tcp} m is not on the pads ({tip - mounted.PAD_LENGTH_M:.4f}..{tip} m "
-            f"from the flange, {mounted.MODEL} on its {1000 * mounted.ADAPTER_PLATE_M:.0f} mm plate)"
+            f"from the flange, {mounted.MODEL} on its {1000 * mounted.ADAPTER_PLATE_M:.0f} mm stack)"
         )
     return tcp
 

@@ -4,7 +4,7 @@ Turns a DH Robotics AG STEP assembly into `experiments/xr/gripper_mesh.npz`,
 which `rio.xr.ghost.GripperModel` draws on the ghost arm's flange. Run once from the
 repo root; the CAD tools come in throwaway environments, not as project dependencies.
 
-The gripper on the Kassow is a DH **AG-105-145** on a 5 mm adapter plate (until 2026-12-18 the code
+The gripper on the Kassow is a DH **AG-105-145** on a 22 mm stack (17 mm spacers + 5 mm camera bracket; until 2026-12-18 the code
 assumed an AG-160-95, "AG95"; its model stays in `build.py` as `ag95`).
 
 ```sh
@@ -19,8 +19,8 @@ uv run python scripts/ag_mesh/build.py $OUT 3 experiments/xr/gripper_mesh.npz ag
 ```
 
 The AG-105 STEP leaves most linkage parts unnamed, so `MODELS["ag105"]["roles"]` in `build.py` lists them
-by the part numbers `tessellate_solids.py` prints. Model check: flange to fingertip 240.5 mm closed
-(measured ~240 mm), 212.6 mm open, 145 mm between the pads open (measured 145-146 mm). The AG95 build
+by the part numbers `tessellate_solids.py` prints. Model check: flange to fingertip 257.5 mm closed
+(measured 257 ± 5 mm), 229.6 mm open, 145 mm between the pads open (measured 145-146 mm). The AG95 build
 used `STEP=~/Downloads/AG-160-95-W-S_DH-Robotics-.step` and `ag95`.
 
 Frame: the STEP's mount face centre is the flange origin (plus the adapter plate), its y axis (approach) the

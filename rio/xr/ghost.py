@@ -23,9 +23,10 @@ GHOST = (0.75, 0.9, 1.0, 0.28)
 GHOST_JOINT = (0.85, 0.95, 1.0, 0.45)
 ARM_RADIUS_M = 0.045
 JOINT_RADIUS_M = 0.06
-# DH AG-105-145 (the Kassow's gripper; until 2026-12-18 the code assumed an AG95) on a 5 mm adapter plate: body along
-# the flange z axis, then two fingers that open along the flange x axis (STEP: 212.6 mm flange to tip open, 145 mm stroke).
-GRIPPER_BODY_M = 0.1395
+# DH AG-105-145 (the Kassow's gripper; until 2026-12-18 the code assumed an AG95) on a 22 mm stack (spacers +
+# camera bracket): body along the flange z axis, then two fingers that open along the flange x axis (STEP: 229.6 mm
+# flange to tip open, 145 mm stroke).
+GRIPPER_BODY_M = 0.1565
 GRIPPER_FINGER_M = 0.073
 GRIPPER_STROKE_M = 0.145
 # The gripper sits on the Kassow flange turned by 90 deg: its fingers close along the flange y axis.

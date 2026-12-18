@@ -22,10 +22,11 @@ OPEN = (0.3, 0.85, 1.0, 1.0)
 CLOSED = (1.0, 0.45, 0.15, 1.0)
 GRIPPER_CLOSED_BELOW = 0.35
 GOAL = (1.0, 1.0, 1.0, 1.0)
-# DH AG-105-145 on its 5 mm adapter plate, flange to fingertip for the openings in GRIPPER_TIP_OPENINGS (0 closed,
-# 1 open), from the STEP model's linkage (scripts/ag_mesh); measured 2026-12-18: ~240 mm closed.
+# DH AG-105-145 on its 22 mm stack (17 mm spacers + 5 mm camera bracket), flange to fingertip for the openings
+# in GRIPPER_TIP_OPENINGS (0 closed, 1 open), from the STEP model's linkage (scripts/ag_mesh); measured 2026-12-18:
+# 257 mm closed.
 GRIPPER_TIP_OPENINGS = (0.0, 0.25, 0.5, 0.75, 1.0)
-GRIPPER_TIP_Z_M = (0.2405, 0.2403, 0.2363, 0.2277, 0.2126)
+GRIPPER_TIP_Z_M = (0.2575, 0.2573, 0.2533, 0.2447, 0.2296)
 
 
 def gripper_tips(poses: np.ndarray, *, opening: float | None = None) -> np.ndarray:

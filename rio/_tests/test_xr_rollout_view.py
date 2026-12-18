@@ -74,8 +74,8 @@ def test_the_view_records_trail_events_and_keeps_the_newest_chunk_out_of_the_fan
     assert _wait(lambda: publisher.layers["vla_fan"] is not None and len(publisher.layers["vla_fan"].items) == 1)
     events = publisher.layers["vla_events"]
     assert [item.color[0] for item in events.items] == [1.0, 0.3]  # one grasp, one release
-    # Fingertip, not flange: 240 mm below the downward flange when the AG-105 is closed.
-    assert events.items[0].vertices[:, 2].mean() == pytest.approx(0.16, abs=0.01)
+    # Fingertip, not flange: 257 mm below the downward flange when the AG-105 is closed.
+    assert events.items[0].vertices[:, 2].mean() == pytest.approx(0.1425, abs=0.01)
     view.reset()
     assert _wait(lambda: publisher.layers["vla_trail"] is None and publisher.layers["vla_fan"] is None)
 

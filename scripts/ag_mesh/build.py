@@ -23,7 +23,7 @@ MODELS = {
     "ag95": {"cx": 20.5, "y0": -25.72, "cz": 93.0, "pivot": (37.0, 85.0), "joint": (75.0, 122.5),
              "rod_joint": (86.5, 118.0), "rod_pivot": None, "stroke_m": 0.095, "adapter_m": 0.0, "roles": None},
     "ag105": {"cx": 3.9, "y0": -54.0, "cz": -0.7, "pivot": (19.9, 55.4), "joint": (83.9, 113.6),
-              "rod_joint": (96.0, 98.3), "rod_pivot": (40.5, 47.9), "stroke_m": 0.145, "adapter_m": 0.005,
+              "rod_joint": (96.0, 98.3), "rod_pivot": (40.5, 47.9), "stroke_m": 0.145, "adapter_m": 0.022,
               "roles": {"tip": (2, 10, 12, 25, 20, 22, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38),
                         "crank": (8, 26), "proximal": (15, 17), "rod": (13, 23), "pair": (11, 14, 21, 24)}},
 }  # fmt: skip

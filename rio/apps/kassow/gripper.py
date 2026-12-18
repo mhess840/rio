@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 RIO Developers
 # SPDX-License-Identifier: Apache-2.0
 
-"""The gripper on the Kassow cell: a DH Robotics AG-105-145 on a 5 mm adapter plate.
+"""The gripper on the Kassow cell: a DH Robotics AG-105-145 on a 22 mm stack (17 mm spacers + 5 mm camera bracket).
 
 Until 2026-12-18 rio, the GaP twin and the RL sim took it for an AG-160-95 ("AG95", 95 mm stroke). rio drives
 it with an opening of 0 (shut) to 1 (open), the driver's 0..1000 per mille; the distance between the finger pads is
@@ -23,10 +23,10 @@ MODEL = "AG-105-145"
 """DH Robotics part number of the mounted gripper."""
 STROKE_M = 0.145
 """Datasheet stroke: pad distance fully open."""
-ADAPTER_PLATE_M = 0.005
-"""Plate between the Kassow flange and the gripper."""
-FINGERTIP_FROM_FLANGE_M = (0.2405, 0.2126)
-"""Flange to fingertip, shut and open (STEP model plus plate; caliper ~240 mm shut, 2026-12-18)."""
+ADAPTER_PLATE_M = 0.022
+"""Spacers and camera bracket between the Kassow flange and the gripper (operator, 2026-12-18)."""
+FINGERTIP_FROM_FLANGE_M = (0.2575, 0.2296)
+"""Flange to fingertip, shut and open (STEP model plus stack; caliper 257 ± 5 mm shut, 2026-12-18)."""
 PAD_LENGTH_M = 0.034
 """Finger pad length along the approach axis (datasheet)."""
 

@@ -43,7 +43,7 @@ class Args(GotoArgs):
     """Show the live fingertip in the headset. Reads the arm only."""
 
     opening: float = 0.0
-    """Assumed AG-105 opening, 0 closed (tip 240 mm from the flange) to 1 open (213 mm)."""
+    """Assumed AG-105 opening, 0 closed (tip 257 mm from the flange) to 1 open (230 mm)."""
     rate_hz: float = 15.0
     """Updates per second sent to the headset."""
     gripper: str | None = None
